@@ -99,7 +99,7 @@ table{display:block!important;overflow-x:auto!important;white-space:nowrap}
 let ALL=[]; let CAT="";
 async function load(){
   try{
-    const r=await fetch('listings.json'); const j=await r.json();
+    let j=[]; try{ const r=await fetch('/api/businesses?limit=5000'); if(r.ok){ const d=await r.json(); j=d.businesses||d; } }catch(e){} if(!j.length){ const r=await fetch('listings.json'); j=await r.json(); }
     ALL=Array.isArray(j)?j:(j.listings||j.businesses||[]);
   }catch(e){ ALL=[]; }
   render();

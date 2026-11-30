@@ -22,7 +22,16 @@ CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY AUTOINCREMENT, phone 
 `);
 
 // --- YOUR EXISTING CLAIMS - KEPT AS IS ---
-app.post("/api/claims", upload.fields([{name:"idfile"},{name:"cipc"},{name:"poa"},{name:"photos"}]), (req,res)=>{
+
+// C6 Audit: rate-limit claims - 5 per IP per 10min, no spam
+const claimRate=new Map();
+function claimLimit(req,res,next){
+  const ip=req.ip||req.headers['x-forwarded-for']||'unknown';
+  const now=Date.now(); const arr=(claimRate.get(ip)||[]).filter(x=>now-x<600000);
+  if(arr.length>=5) return res.status(429).json({error:"Too many claims, try again in 10 min"});
+  arr.push(now); claimRate.set(ip,arr); next();
+}
+app.post("/api/claims", claimLimit, upload.fields([{name:"idfile"},{name:"cipc"},{name:"poa"},{name:"photos"}]), (req,res)=>{
   const b=req.body;
   db.run(`INSERT INTO claims(business_id,business_name,owner,phone,email,id_number,bank,description,hours,area) VALUES(?,?,?,?,?,?,?,?,?,?)`,
   [b.id,b.biz,b.owner,b.phone,b.email,b.idnum,b.bank,b.desc,b.hours,b.area], function(err){
