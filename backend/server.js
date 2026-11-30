@@ -34,7 +34,7 @@ function claimLimit(req,res,next){
 app.post("/api/claims", claimLimit, upload.fields([{name:"idfile"},{name:"cipc"},{name:"poa"},{name:"photos"}]), (req,res)=>{
   const b=req.body;
   db.run(`INSERT INTO claims(business_id,business_name,owner,phone,email,id_number,bank,description,hours,area) VALUES(?,?,?,?,?,?,?,?,?,?)`,
-  [b.id,b.biz,b.owner,b.phone,b.email,b.idnum,b.bank,b.desc,b.hours,b.area], function(err){
+  [b.id||b.business_id||null, b.biz||b.business_name||b.business||null, b.owner||b.owner_name||null, b.phone||null, b.email||null, b.idnum||b.id_number||null, b.bank||null, b.desc||b.description||null, b.hours||null, b.area||b.city||null], function(err){
     if(err) return res.status(500).json({error:err.message});
     const cid=this.lastID;
     for(const [k,f] of Object.entries(req.files||{})){ for(const file of f){ db.run(`INSERT INTO kyc_docs(claim_id,type,path) VALUES(?,?,?)`,[cid,k,file.path]); } }
