@@ -1,4 +1,6 @@
 FROM nginx:alpine
-COPY index.html /usr/share/nginx/html/index.html
-COPY listings.json /usr/share/nginx/html/listings.json
+COPY *.html /usr/share/nginx/html/
+COPY *.json /usr/share/nginx/html/
+COPY assets/ /usr/share/nginx/html/assets/
+COPY business/ /usr/share/nginx/html/business/ 2>/dev/null || true
 EXPOSE 80
