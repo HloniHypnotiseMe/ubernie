@@ -114,5 +114,11 @@ app.get("/api/whatsapp/webhook", (req,res)=>{
   res.sendStatus(403);
 });
 
+app.get("/api/fishing", (req,res)=>{
+  db.all(`SELECT category, COUNT(*) as total, SUM(CASE WHEN website IS NULL OR website='' THEN 1 ELSE 0 END) as no_website, SUM(CASE WHEN phone IS NULL THEN 1 ELSE 0 END) as no_phone, SUM(monthly_loss) as loss FROM businesses GROUP BY category ORDER BY no_website DESC`, [], (e,rows)=>res.json(rows||[]));
+});
+app.get("/api/fishing/summary", (req,res)=>{
+  db.get(`SELECT COUNT(*) as total, SUM(CASE WHEN website IS NULL OR website='' THEN 1 ELSE 0 END) as no_website, SUM(CASE WHEN phone IS NULL THEN 1 ELSE 0 END) as no_phone, SUM(monthly_loss) as total_monthly_loss FROM businesses`, [], (e,row)=>res.json(row||{}));
+});
 app.get("/api/health", (req,res)=>res.json({ok:true}));
 app.listen(3000, ()=>console.log("Backend on :3000"));

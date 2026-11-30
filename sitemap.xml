@@ -1,10 +1,45 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-<url><loc>https://ubernie.co.za/</loc><priority>1.0</priority></url>
-<url><loc>https://ubernie.co.za/categories.html</loc><priority>0.9</priority></url>
-<url><loc>https://ubernie.co.za/category.html</loc><priority>0.9</priority></url>
-<url><loc>https://ubernie.co.za/faq.html</loc><priority>0.9</priority></url>
-<url><loc>https://ubernie.co.za/deals.html</loc><priority>0.8</priority></url>
-<url><loc>https://ubernie.co.za/claim.html</loc><priority>0.8</priority></url>
-<url><loc>https://ubernie.co.za/business-signin.html</loc><priority>0.7</priority></url>
+  <url><loc>https://ubernie.co.za/accommodation.html</loc></url>
+  <url><loc>https://ubernie.co.za/airbnb.html</loc></url>
+  <url><loc>https://ubernie.co.za/automotive.html</loc></url>
+  <url><loc>https://ubernie.co.za/beauty.html</loc></url>
+  <url><loc>https://ubernie.co.za/business-signin.html</loc></url>
+  <url><loc>https://ubernie.co.za/business.html</loc></url>
+  <url><loc>https://ubernie.co.za/cafe.html</loc></url>
+  <url><loc>https://ubernie.co.za/car-la-hurry.html</loc></url>
+  <url><loc>https://ubernie.co.za/car-rental.html</loc></url>
+  <url><loc>https://ubernie.co.za/car-repair.html</loc></url>
+  <url><loc>https://ubernie.co.za/car-wash.html</loc></url>
+  <url><loc>https://ubernie.co.za/categories.html</loc></url>
+  <url><loc>https://ubernie.co.za/category.html</loc></url>
+  <url><loc>https://ubernie.co.za/claim.html</loc></url>
+  <url><loc>https://ubernie.co.za/create-deal.html</loc></url>
+  <url><loc>https://ubernie.co.za/day-care.html</loc></url>
+  <url><loc>https://ubernie.co.za/dealership.html</loc></url>
+  <url><loc>https://ubernie.co.za/deals.html</loc></url>
+  <url><loc>https://ubernie.co.za/drinkingwell.html</loc></url>
+  <url><loc>https://ubernie.co.za/education.html</loc></url>
+  <url><loc>https://ubernie.co.za/electronics.html</loc></url>
+  <url><loc>https://ubernie.co.za/faq.html</loc></url>
+  <url><loc>https://ubernie.co.za/fashion.html</loc></url>
+  <url><loc>https://ubernie.co.za/fitness.html</loc></url>
+  <url><loc>https://ubernie.co.za/food.html</loc></url>
+  <url><loc>https://ubernie.co.za/funeral.html</loc></url>
+  <url><loc>https://ubernie.co.za/grocery.html</loc></url>
+  <url><loc>https://ubernie.co.za/hairdresser.html</loc></url>
+  <url><loc>https://ubernie.co.za/health.html</loc></url>
+  <url><loc>https://ubernie.co.za/hotel.html</loc></url>
+  <url><loc>https://ubernie.co.za/index.html</loc></url>
+  <url><loc>https://ubernie.co.za/liquor.html</loc></url>
+  <url><loc>https://ubernie.co.za/mechanic.html</loc></url>
+  <url><loc>https://ubernie.co.za/pets.html</loc></url>
+  <url><loc>https://ubernie.co.za/pharmacy.html</loc></url>
+  <url><loc>https://ubernie.co.za/property.html</loc></url>
+  <url><loc>https://ubernie.co.za/restaurant.html</loc></url>
+  <url><loc>https://ubernie.co.za/services.html</loc></url>
+  <url><loc>https://ubernie.co.za/spare-parts.html</loc></url>
+  <url><loc>https://ubernie.co.za/spaza-shops.html</loc></url>
+  <url><loc>https://ubernie.co.za/supermarket.html</loc></url>
+  <url><loc>https://ubernie.co.za/tyres.html</loc></url>
 </urlset>
