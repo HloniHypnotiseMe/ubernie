@@ -4,17 +4,21 @@ import sqlite3 from "sqlite3";
 import cors from "cors";
 import fs from "fs";
 import dotenv from "dotenv";
+import adsRouter from "./ads.js";
 dotenv.config();
 
 const app = express();
 app.use(cors()); app.use(express.json());
 const upload = multer({ dest: "uploads/" });
 const db = new sqlite3.Database("ubernie.db");
+app.locals.db = db;
+app.use(adsRouter);
 
 // --- TABLES ---
 db.exec(`
 CREATE TABLE IF NOT EXISTS claims(id INTEGER PRIMARY KEY AUTOINCREMENT, business_id TEXT, business_name TEXT, owner TEXT, phone TEXT, email TEXT, id_number TEXT, bank TEXT, description TEXT, hours TEXT, area TEXT, status TEXT DEFAULT 'PENDING', created_at TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE IF NOT EXISTS kyc_docs(id INTEGER PRIMARY KEY AUTOINCREMENT, claim_id INTEGER, type TEXT, path TEXT);
+CREATE TABLE IF NOT EXISTS banners(id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, advertiser_name TEXT NOT NULL, advertiser_phone TEXT, image_url TEXT NOT NULL, link_url TEXT NOT NULL, cta TEXT DEFAULT 'Shop Now', placement TEXT NOT NULL, category TEXT DEFAULT 'all', mall TEXT DEFAULT '', status TEXT DEFAULT 'active', start_date DATE, end_date DATE, price_monthly INTEGER, priority INTEGER DEFAULT 0, impressions INTEGER DEFAULT 0, clicks INTEGER DEFAULT 0, created_at DATETIME DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE IF NOT EXISTS businesses(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, phone TEXT UNIQUE, category TEXT DEFAULT 'spaza', area TEXT, address TEXT, status TEXT DEFAULT 'live', kyc_score INT DEFAULT 0, created_at TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE IF NOT EXISTS otps(id INTEGER PRIMARY KEY AUTOINCREMENT, phone TEXT, code TEXT, expires_at TEXT, used INT DEFAULT 0);
 CREATE TABLE IF NOT EXISTS leads(id INTEGER PRIMARY KEY AUTOINCREMENT, business_id INT, customer_phone TEXT, message TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP);
