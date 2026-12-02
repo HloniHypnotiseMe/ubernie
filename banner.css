@@ -1,0 +1,6 @@
+.ubernie-ad{display:block;border:1px solid #2a2a32;border-radius:12px;overflow:hidden;background:#1c1c22;text-decoration:none;color:#fff;margin:16px 0}
+.ubernie-ad img{width:100%;display:block}
+.ad-label{display:block;font-size:10px;letter-spacing:.1em;color:#888;padding:8px 10px 0}
+.ad-cta{display:block;padding:10px;text-align:center;background:#ffd60a;color:#000;font-weight:800}
+.ubernie-ad-top-leaderboard img{aspect-ratio:728/90;object-fit:cover}
+.ubernie-ad-sidebar-rectangle img{aspect-ratio:300/250;object-fit:cover}
