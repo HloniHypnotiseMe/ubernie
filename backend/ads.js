@@ -1,6 +1,6 @@
 import express from 'express';
 const router = express.Router();
-const HOUSE = {id:0,title:'Advertise Here - Reach SA Shoppers',image_url:'/ads/house-ad.png',link_url:'/advertise.html',cta:'Book This Slot - R1,500/mo',is_house:true};
+const HOUSE = {id:0,title:'Advertise Here - Reach SA Shoppers',image_url:'/ads/house-ad.svg',link_url:'/advertise.html',cta:'Book This Slot - R1,500/mo',is_house:true};
 router.get('/api/ads', (req,res)=>{
   const {placement, category='all', mall=''} = req.query;
   const db = req.app.locals.db;
