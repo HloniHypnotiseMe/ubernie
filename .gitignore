@@ -8,3 +8,5 @@ node_modules/
 *.log
 backups/
 .DS_Store
+ubernie.db
+node_modules/
