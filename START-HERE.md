@@ -198,3 +198,97 @@ This roadmap is ordered by dependency and risk. Findings may change priorities, 
 - Update this file only when operating policy or roadmap changes; record implementation progress in the execution register and release notes.
 
 **The objective is an independently owned, independently operable Ubernie business whose capabilities are proven by customer outcomes—not by claims in documentation.**
+
+
+---
+
+## 11. Website Department — reusable merchant website builder
+
+The Website Department is a reusable Ubernie product capability. A merchant website such as the Kota King example is a **template/demo tenant**, not the product's fixed identity or a one-customer build. The builder must generate independent merchant sites from merchant-specific data and reusable industry templates.
+
+### Current source findings (local working-copy inspection; re-verify against the target commit before implementation)
+
+The recent local inspection of `web-department/builder/site_generator.py` and `site_renderer.py` found:
+
+- Declared generator templates: restaurant, retail, pharmacy, salon, services and daycare. Unknown industries fall back to retail.
+- Generator declarations include specialist pages/features such as booking, prescription, quote, programmes, fees and tours.
+- The renderer currently writes a narrower fixed page set (index, menu, about, contact, checkout, thank-you and assets); several declared specialist pages are not rendered as dedicated pages.
+- Integration declarations for RemotePay, delivery, TaxAI and WhatsApp are not proof that each integration is connected or operational.
+- The inspected renderer interpolates merchant-controlled content into HTML and has potential escaping/XSS exposure. Cart rendering also needs context-safe escaping.
+- The browser cart uses a generic local-storage key, which risks cross-shop cart contamination on a shared origin. Cart clearing/payment lifecycle behaviour needs failure-path verification.
+- The API generation path writes under the configured generated-sites directory and serves through `/sites`; a separate onboarding path writes under `/var/www/c6-sites` and advertises a different preview host. These paths need reconciliation into one canonical, tenant-safe generation and publishing lifecycle.
+- Production payment contract: server-side catalogue/pricing and merchant identity are authoritative; a verified provider webhook is payment truth. Browser redirects are not proof of payment. Live provider configuration and end-to-end payment operation still require direct evidence.
+
+These are source-inspection findings, not a claim that the current production deployment has been retested.
+
+### Reuse-first capability sourcing
+
+The following repositories were **not found as local clones** in the inspected C6 Group Code Base directory at the time of the inventory. Their use is a candidate, not an integration claim:
+
+| Candidate | Proposed bounded role | Current evidence/status |
+|---|---|---|
+| `HloniHypnotiseMe/html-anything` | Design studio, rapid HTML/CSS/JS prototypes, reusable layout/interaction patterns and design/QA skills | Repository known from prior inventory; not locally cloned in the inspected directory; exact commit, licence and source components not re-audited in this pass |
+| `HloniHypnotiseMe/dashy` | Internal C6/Ubernie service and deployment visibility only | Not locally cloned; not a public merchant storefront or website runtime |
+| `HloniHypnotiseMe/builder` | Evaluate visual page authoring/CMS capability as an optional bounded service | Not locally cloned; inspect Frappe dependencies, deployment cost, licence and API before adoption; do not replace the existing commerce/payment backend by assumption |
+| `HloniHypnotiseMe/skills` and any `awesome-skills` source | Reusable specialist workflows for design, HTML/CSS/JS, browser automation, UI testing, SEO, performance, security and conversion | Not locally cloned under those names; exact repository identity, skill files and licences remain unverified |
+| `HloniHypnotiseMe/GENesis-AGI` | Potential later orchestration/cognition source | Not locally cloned; not a prerequisite for the website builder |
+| `HloniHypnotiseMe/reverse-skill` | Evidence-led capability discovery/audit patterns where relevant | Not locally cloned; inspect scope and licence before reuse |
+
+The local inventory did find two skill directories: `agent-os/skills` and `agent-os ARENA AGENT BUILD/skills`. Their exact skill contents, provenance and licences were not yet inspected. Inspect these before importing external skill collections.
+
+### Target architecture and ownership boundaries
+
+```
+Merchant onboarding + tenant/business identity
+                 |
+                 v
+       Ubernie Website Department
+                 |
+      +----------+-----------+
+      |          |           |
+  Template    Page/design   Skill & QA
+  registry    authoring     workflows
+      |          |           |
+      +----------+-----------+
+                 |
+        Canonical site generator
+                 |
+       Isolated merchant staging
+                 |
+       Preview + owner approval
+                 |
+       Safe publish/version/rollback
+                 |
+     Merchant storefront per tenant
+                 |
+       Ubernie commerce API
+     catalogue / cart / orders
+                 |
+       RemotePay payment boundary
+                 |
+       verified provider webhook
+```
+
+- Ubernie owns merchant identity, tenant isolation, generated-site lifecycle, catalogue, orders, commerce authority and customer data.
+- Design tools supply presentation patterns; they do not own payment truth, merchant identity or production publishing authority.
+- Dashy is for internal operations visibility, not a customer-facing storefront builder.
+- Optional upstream tools must sit behind documented adapters and remain replaceable. Ubernie must remain independently operable if C6 services are unavailable.
+
+### Required adoption record and gates
+
+Before incorporating any upstream code or skill, record: exact repository/path, pinned commit or release, licence and attribution obligations, dependencies, security review, data permissions, adapter/contract, operational owner, cost, replacement path and tests.
+
+Do not treat a README, skill name, template declaration or UI preview as proof of a working capability. Verify generated output, tenant isolation, escaping, specialist routes, asset handling, mobile/accessibility behaviour, SEO metadata, performance, preview isolation, publishing, rollback and the full order/payment failure paths.
+
+### Next implementation sequence
+
+1. Reconcile this local source inspection with the actual target branch/commit and current dirty working tree; preserve all uncommitted files.
+2. Inspect the two local Agent OS skill directories and their licences/provenance.
+3. Obtain or clone the approved HTML Anything, Dashy, Builder and skills repositories; inspect source, dependencies, tests and licences before selection.
+4. Produce a capability-by-capability REUSE / ADAPT / NEW / REJECT matrix. Do not bulk-copy repositories.
+5. Fix the canonical generation/publishing path, tenant-specific output isolation and merchant-controlled HTML escaping.
+6. Add renderer tests for every declared template page and specialist feature; test cart isolation and payment failure/retry behaviour.
+7. Prove a new independent merchant site can be generated from template plus merchant data without editing template source.
+8. Record preview, publish, rollback, commerce and provider evidence separately. Only then promote capability status.
+
+**Success measure:** a clean merchant input produces an isolated, branded, responsive, testable preview and a controlled publishable site; the merchant's catalogue and cart remain tenant-scoped; server-side prices and merchant identity remain authoritative; payment is marked paid only from verified provider evidence.
