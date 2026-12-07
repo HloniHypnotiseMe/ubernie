@@ -292,3 +292,25 @@ Do not treat a README, skill name, template declaration or UI preview as proof o
 8. Record preview, publish, rollback, commerce and provider evidence separately. Only then promote capability status.
 
 **Success measure:** a clean merchant input produces an isolated, branded, responsive, testable preview and a controlled publishable site; the merchant's catalogue and cart remain tenant-scoped; server-side prices and merchant identity remain authoritative; payment is marked paid only from verified provider evidence.
+
+
+---
+
+## 12. Approved execution status — GO
+
+**Authorisation:** GO — the product owner has approved the next Website Department capability-reuse workstream.
+
+| Step | Work item | Status | Completion evidence required |
+|---|---|---|---|
+| 1 | Reconcile the current Ubernie branch, commit and dirty working tree; preserve all local changes | GO | Branch/commit/status captured; no unapproved files changed |
+| 2 | Inspect `agent-os/skills` and `agent-os ARENA AGENT BUILD/skills`, including provenance and licences | GO | Skill inventory with source paths, licence/provenance and relevant capability |
+| 3 | Inspect/obtain HTML Anything, Dashy, Builder and relevant skills repositories at pinned versions | GO | Exact repository, commit, licence, dependencies and source audit recorded |
+| 4 | Map each candidate to a concrete Website Department gap | GO | Evidence-backed REUSE / ADAPT / NEW / REJECT matrix |
+| 5 | Select bounded integrations and document ownership, interfaces, permissions and rollback | GO | Approved integration design; no duplicate control plane or hidden runtime dependency |
+| 6 | Implement the highest-value selected capabilities in Ubernie | GO | Scoped code changes, tests and reviewable commit |
+| 7 | Verify generated merchant sites, tenant isolation, rendering safety, specialist pages and commerce boundaries | GO | Repeatable test output and independent merchant demo evidence |
+| 8 | Register verified reusable capabilities and update operating documentation | GO | C6-Os registry entry where applicable, source/version/licence and verification evidence |
+
+**Meaning of GO:** work is authorised to start. GO is not a completion claim. A step becomes VERIFIED only after its stated evidence is captured. Do not mark a capability integrated, live or production-ready merely because its repository has been found or cloned.
+
+**Execution guardrails:** preserve dirty/untracked files; inspect before copying; pin source versions; respect licences; keep Ubernie independently operable; keep payment truth server/provider authoritative; never expose secrets or customer data in audit output.
