@@ -413,7 +413,7 @@ class SiteRenderer:
         merchant_id = self.site["shop"].get("remotepay_merchant_id") or f"merchant_{shop_id}"
 
         def safe_script_json(value):
-            return json.dumps(value, ensure_ascii=True).replace("<", r"\\u003c").replace(">", r"\\u003e").replace("&", r"\\u0026")
+            return json.dumps(value, ensure_ascii=True).replace("<", r"\u003c").replace(">", r"\u003e").replace("&", r"\u0026")
 
         config_js = (
             "window.C6_CONFIG = {\n"
