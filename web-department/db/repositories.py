@@ -517,6 +517,15 @@ def rider_stats(rider_id: str):
 
 def create_order_and_payment(*, order: Dict[str, Any], payment: Dict[str, Any]) -> tuple[Dict[str, Any], Dict[str, Any]]:
     """Persist both checkout records in one local database transaction."""
+    if isinstance(order["total_minor"], bool) or not isinstance(order["total_minor"], int) or order["total_minor"] < 0:
+        raise ValueError("Invalid order amount")
+    if payment.get("amount_minor") != order["total_minor"]:
+        raise ValueError("Checkout order/payment amount mismatch")
+    order_currency = str(order.get("currency", payment.get("currency", "ZAR"))).strip().upper()
+    payment_currency = str(payment.get("currency", order_currency)).strip().upper()
+    if len(order_currency) != 3 or payment_currency != order_currency:
+        raise ValueError("Checkout order/payment currency mismatch")
+
     s = SessionLocal()
     try:
         with s.begin():
@@ -526,6 +535,7 @@ def create_order_and_payment(*, order: Dict[str, Any], payment: Dict[str, Any]) 
                 merchant_id=order["merchant_id"],
                 items=order["items"],
                 total_minor=order["total_minor"],
+                currency=order_currency,
                 delivery=order.get("delivery"),
                 status="awaiting_payment",
             )
@@ -535,7 +545,7 @@ def create_order_and_payment(*, order: Dict[str, Any], payment: Dict[str, Any]) 
                 id=payment["payment_id"],
                 order_id=order_row.id,
                 amount_minor=payment["amount_minor"],
-                currency=payment.get("currency", order.get("currency", "ZAR")),
+                currency=payment_currency,
                 provider=payment["provider"],
                 payment_url=payment.get("payment_url"),
                 status="pending",
@@ -675,6 +685,9 @@ def confirm_paid_order(
                 or tax.currency.upper() != order.currency.upper()
             ):
                 raise ValueError("Existing tax record conflicts with confirmation")
+
+            if was_confirmed and order.vat_minor is not None and order.vat_minor != vat_minor:
+                raise ValueError("Confirmed order VAT conflicts with payment confirmation")
 
             if not was_confirmed:
                 if order.status not in {"paid", "awaiting_payment"}:
