@@ -1,0 +1,32 @@
+name: Ubernie Renderer Security
+
+on:
+  pull_request:
+    paths:
+      - "web-department/builder/site_renderer.py"
+      - "web-department/tests/test_site_renderer_security.py"
+      - ".github/workflows/renderer-security.yml"
+  push:
+    branches: ["fix/**"]
+    paths:
+      - "web-department/builder/site_renderer.py"
+      - "web-department/tests/test_site_renderer_security.py"
+      - ".github/workflows/renderer-security.yml"
+
+jobs:
+  renderer-security:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web-department
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Web Department dependencies
+        run: pip install -r requirements.txt
+      - name: Compile renderer
+        run: python -m py_compile builder/site_renderer.py builder/site_generator.py
+      - name: Renderer security regression tests
+        run: pytest -q tests/test_site_renderer_security.py
