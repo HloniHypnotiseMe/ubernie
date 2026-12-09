@@ -1,0 +1,31 @@
+name: Ubernie Backend JavaScript Checks
+
+on:
+  push:
+    branches: [main, "fix/**", "feature/**"]
+    paths:
+      - "backend/**"
+      - "banner.js"
+      - ".github/workflows/backend-checks.yml"
+  pull_request:
+    paths:
+      - "backend/**"
+      - "banner.js"
+      - ".github/workflows/backend-checks.yml"
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Check backend JavaScript syntax
+        run: |
+          set -eu
+          for file in backend/*.js; do
+            node --check "$file"
+          done
+      - name: Check ad renderer syntax
+        run: node --check banner.js
