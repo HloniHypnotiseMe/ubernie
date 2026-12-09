@@ -7,12 +7,13 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from pathlib import Path
 from typing import Any
 
+from integration.shop_paths import resolve_shop_directory
+
 
 class CatalogueError(ValueError):
     """Raised when a checkout cannot be priced from a published catalogue."""
 
 
-_SHOP_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 _MAX_QUANTITY = 1000
 _MAX_TOTAL_MINOR = 2_147_483_647
 
@@ -24,11 +25,13 @@ def canonicalize_cart(
     generated_sites_dir: str | Path,
 ) -> tuple[list[dict[str, Any]], int]:
     """Replace all client-supplied names/prices with the published shop catalogue."""
-    if not isinstance(shop_id, str) or not _SHOP_ID.fullmatch(shop_id):
-        raise CatalogueError("Invalid shop identifier")
+    try:
+        shop_directory = resolve_shop_directory(generated_sites_dir, shop_id)
+    except ValueError as exc:
+        raise CatalogueError(str(exc)) from exc
 
     root = Path(generated_sites_dir).resolve()
-    catalogue_path = (root / shop_id / "data" / "products.json").resolve()
+    catalogue_path = (shop_directory / "data" / "products.json").resolve()
     if root not in catalogue_path.parents:
         raise CatalogueError("Invalid shop catalogue path")
     if not catalogue_path.is_file():

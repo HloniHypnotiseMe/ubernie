@@ -13,7 +13,8 @@ from datetime import datetime, timezone
 from urllib.parse import urlparse
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field, HttpUrl
+from pydantic import BaseModel, ConfigDict, Field, HttpUrl
+from typing import Literal
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -26,6 +27,43 @@ from db.models import (
     IntelligenceJob,
     IntelligenceSource,
 )
+
+class SourceRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(min_length=1)
+    base_url: HttpUrl
+    purpose: str = Field(min_length=1)
+    terms_reviewed: bool = False
+    collection_permitted: bool = False
+    robots_reviewed: bool = False
+    enabled: bool = False
+    requests_per_minute: int = Field(default=10, ge=1, le=30)
+
+
+class JobRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    source_id: str = Field(min_length=1)
+    requested_url: HttpUrl
+
+
+class CandidateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    source_id: str = Field(min_length=1)
+    source_url: HttpUrl
+    business_name: str = Field(min_length=1)
+    category: str | None = None
+    city: str | None = None
+    province: str | None = None
+    address: str | None = None
+    phone: str | None = None
+    email: str | None = None
+    website: HttpUrl | None = None
+
+
+class ReviewRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    decision: Literal["approve", "reject"]
+
 
 router = APIRouter(prefix="/api/intelligence", tags=["business-intelligence"])
 admin_user = require_role("admin", "superadmin")
@@ -102,6 +140,41 @@ def queue_job(db: Session, *, source_id: str, requested_url: str,
     return job
 
 
+def _append_candidate_evidence(
+    db: Session,
+    candidate: BusinessCandidate,
+    *,
+    source_url: str,
+    business_name: str,
+    fields: dict[str, str | None],
+) -> None:
+    """Append source observations without overwriting the candidate's primary claims."""
+    observed_at = _now()
+    observations = []
+    for field_name, value in {"business_name": business_name, **fields}.items():
+        if value is None or value == "":
+            continue
+        observed_value = str(value)
+        observations.append({
+            "field": field_name,
+            "value": observed_value,
+            "source_url": source_url,
+            "observed_at": observed_at.isoformat(),
+        })
+        db.add(BusinessCandidateEvidence(
+            id=str(uuid.uuid4()),
+            candidate_id=candidate.id,
+            field_name=field_name,
+            observed_value=observed_value,
+            source_url=source_url,
+            observed_at=observed_at,
+            evidence_kind="public_business_source",
+        ))
+    candidate.evidence = list(candidate.evidence or []) + observations
+    db.commit()
+    db.refresh(candidate)
+
+
 def ingest_candidate(
     db: Session,
     *,
@@ -122,12 +195,13 @@ def ingest_candidate(
     if not name:
         raise ValueError("business_name is required")
 
-    key = _dedupe_key(
-        name,
-        created_fields.get("city"),
-        created_fields.get("province"),
-        created_fields.get("website"),
-    )
+    allowed = {"category", "city", "province", "address", "phone", "email", "website"}
+    fields = {
+        key: (value.strip() if isinstance(value, str) else value)
+        for key, value in created_fields.items()
+        if key in allowed
+    }
+    key = _dedupe_key(name, fields.get("city"), fields.get("province"), fields.get("website"))
 
     existing = db.scalar(
         select(BusinessCandidate).where(
@@ -135,17 +209,10 @@ def ingest_candidate(
         )
     )
     if existing is not None:
+        _append_candidate_evidence(
+            db, existing, source_url=source_url, business_name=name, fields=fields
+        )
         return existing, True
-
-    allowed = {
-        "category", "city", "province", "address",
-        "phone", "email", "website",
-    }
-    fields = {
-        k: (v.strip() if isinstance(v, str) else v)
-        for k, v in created_fields.items()
-        if k in allowed
-    }
 
     candidate = BusinessCandidate(
         id=str(uuid.uuid4()),
@@ -163,34 +230,9 @@ def ingest_candidate(
         db.add(candidate)
         db.flush()
 
-        evidence_rows = []
-        for field_name, value in {"business_name": name, **fields}.items():
-            if value:
-                evidence_rows.append(
-                    BusinessCandidateEvidence(
-                        id=str(uuid.uuid4()),
-                        candidate_id=candidate.id,
-                        field_name=field_name,
-                        observed_value=str(value),
-                        source_url=source_url,
-                        observed_at=_now(),
-                        evidence_kind="public_business_source",
-                    )
-                )
-
-        db.add_all(evidence_rows)
-        candidate.evidence = [
-            {
-                "field": row.field_name,
-                "value": row.observed_value,
-                "source_url": row.source_url,
-                "observed_at": row.observed_at.isoformat(),
-            }
-            for row in evidence_rows
-        ]
-
-        db.commit()
-        db.refresh(candidate)
+        _append_candidate_evidence(
+            db, candidate, source_url=source_url, business_name=name, fields=fields
+        )
         return candidate, False
 
     except IntegrityError:
@@ -203,6 +245,9 @@ def ingest_candidate(
             )
         )
         if existing is not None:
+            _append_candidate_evidence(
+                db, existing, source_url=source_url, business_name=name, fields=fields
+            )
             return existing, True
         raise
 def _session():
@@ -264,7 +309,7 @@ def review_candidate(candidate_id: str, body: ReviewRequest,
         raise HTTPException(status_code=404, detail="Candidate not found")
     if candidate.status != "pending_review":
         raise HTTPException(status_code=409, detail="Candidate has already been reviewed")
-    candidate.status = body.decision
+    candidate.status = "approved" if body.decision == "approve" else "rejected"
     candidate.reviewed_by = user["user_id"]
     candidate.reviewed_at = _now()
     db.commit()

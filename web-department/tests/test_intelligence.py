@@ -3,8 +3,9 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 import pytest
 
-from db.models import Base
-from intelligence import create_source, queue_job, ingest_candidate
+from db.models import Base, BusinessCandidateEvidence
+from intelligence import create_source, queue_job, ingest_candidate, ReviewRequest
+from pydantic import ValidationError
 
 
 @pytest.fixture()
@@ -120,21 +121,41 @@ def test_candidate_keeps_provenance_and_stays_pending_review(db):
     assert all(row["source_url"] == "https://directory.example.za/listing/alpha" for row in candidate.evidence)
 
 
-def test_duplicate_candidate_is_not_silently_merged_or_recreated(db):
+def test_duplicate_candidate_retains_all_source_evidence(db):
     item = source(db)
     first, duplicate1 = ingest_candidate(
         db, source_id=item.id, source_url="https://directory.example.za/a",
-        business_name="Alpha Plumbing", created_fields={"city": "Johannesburg"},
+        business_name="Alpha Plumbing",
+        created_fields={"city": "Johannesburg", "phone": "+27110000000"},
     )
     second, duplicate2 = ingest_candidate(
         db, source_id=item.id, source_url="https://directory.example.za/b",
-        business_name="ALPHA PLUMBING", created_fields={"city": "Johannesburg"},
+        business_name="ALPHA PLUMBING",
+        created_fields={"city": "Johannesburg", "phone": "+27220000000"},
     )
     assert duplicate1 is False
     assert duplicate2 is True
     assert first.id == second.id
+    assert second.phone == "+27110000000"
     assert second.status == "pending_review"
+    evidence = second.evidence
+    assert len(evidence) == 6
+    phone_claims = [row["value"] for row in evidence if row["field"] == "phone"]
+    assert phone_claims == ["+27110000000", "+27220000000"]
+    source_urls = {row["source_url"] for row in evidence}
+    assert source_urls == {"https://directory.example.za/a", "https://directory.example.za/b"}
+    evidence_rows = db.query(BusinessCandidateEvidence).filter_by(candidate_id=first.id).all()
+    assert len(evidence_rows) == 6
+    assert {row.source_url for row in evidence_rows} == source_urls
 
+
+def test_review_request_accepts_only_approve_or_reject():
+    assert ReviewRequest(decision="approve").decision == "approve"
+    assert ReviewRequest(decision="reject").decision == "reject"
+    with pytest.raises(ValidationError):
+        ReviewRequest(decision="publish")
+    with pytest.raises(ValidationError):
+        ReviewRequest(decision="pending_review")
 
 def test_same_name_same_city_different_official_domains_are_not_merged(db):
     item = source(db)

@@ -22,13 +22,14 @@ import os
 import uuid
 from datetime import datetime, timezone
 from typing import Any, Dict, List
+import re
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Request, Depends
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 load_dotenv()
 
@@ -41,6 +42,7 @@ from builder.site_generator import SiteGenerator
 from builder.site_renderer import SiteRenderer
 from integration.remotepay_client import RemotePayClient, RemotePayError
 from integration.catalogue import CatalogueError, canonicalize_cart
+from integration.shop_paths import resolve_shop_directory, validate_shop_id
 from integration.ubernie_delivery import UbernieDeliveryClient
 from integration.taxai_hook import calculate_vat, record_transaction
 
@@ -179,16 +181,54 @@ class LoginRequest(BaseModel):
 
 
 class GenerateSiteRequest(BaseModel):
-    business_name: str = Field(min_length=1)
-    industry: str = Field(default="retail")
-    address: str = Field(default="")
-    phone: str = ""
-    email: str = ""
-    tagline: str = ""
-    story: str = ""
-    menu_items: List[Dict[str, Any]] = []
-    products: List[Dict[str, Any]] = []
-    services: List[Dict[str, Any]] = []
+    business_name: str = Field(min_length=1, max_length=120)
+    industry: str = Field(default="retail", min_length=1, max_length=32)
+    address: str = Field(default="", max_length=300)
+    phone: str = Field(default="", max_length=32)
+    email: str = Field(default="", max_length=254)
+    tagline: str = Field(default="", max_length=160)
+    story: str = Field(default="", max_length=3000)
+    menu_items: List[Dict[str, Any]] = Field(default_factory=list, max_length=100)
+    products: List[Dict[str, Any]] = Field(default_factory=list, max_length=200)
+    services: List[Dict[str, Any]] = Field(default_factory=list, max_length=100)
+
+    @field_validator("business_name")
+    @classmethod
+    def validate_business_name(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Business name cannot be blank")
+        return value
+
+    @field_validator("industry")
+    @classmethod
+    def validate_industry(cls, value: str) -> str:
+        value = value.strip().lower()
+        allowed = {"restaurant", "retail", "pharmacy", "salon", "services", "daycare"}
+        if value not in allowed:
+            raise ValueError("Unsupported industry")
+        return value
+
+    @field_validator("email")
+    @classmethod
+    def validate_email(cls, value: str) -> str:
+        value = value.strip()
+        if value and not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", value):
+            raise ValueError("Invalid email address")
+        return value
+
+    @field_validator("menu_items", "products", "services")
+    @classmethod
+    def validate_collection_items(cls, value: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        import json
+        for item in value:
+            try:
+                encoded = json.dumps(item, ensure_ascii=False, allow_nan=False).encode("utf-8")
+            except (TypeError, ValueError) as exc:
+                raise ValueError("Collection items must contain valid JSON data") from exc
+            if len(encoded) > 20000:
+                raise ValueError("Each collection item must not exceed 20 KB")
+        return value
 
 
 # ---------------------------------------------------------------------------
@@ -473,6 +513,11 @@ import os as _os
 @app.post("/api/sites/{shop_id}/generate")
 async def generate_site(shop_id: str, req: GenerateSiteRequest, user: dict = Depends(current_user)):
     """Generate a static storefront for a shop. Only the owning shop or admin can trigger."""
+    try:
+        validate_shop_id(shop_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
     if user["role"] != "admin":
         u = repo.get_user_by_id(user["user_id"])
         if not u or u.role != "shop":
@@ -480,7 +525,10 @@ async def generate_site(shop_id: str, req: GenerateSiteRequest, user: dict = Dep
         if u.shop_id != shop_id:
             raise HTTPException(status_code=403, detail="You can only generate your own site")
     base_dir = _os.getenv("GENERATED_SITES_DIR", "generated-sites")
-    output_dir = f"{base_dir}/{shop_id}"
+    try:
+        output_dir = str(resolve_shop_directory(base_dir, shop_id))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     shop_data = {
         "id": shop_id,
