@@ -1,4 +1,5 @@
 import express from "express";
+import { timingSafeEqual } from "node:crypto";
 import multer from "multer";
 import sqlite3 from "sqlite3";
 import cors from "cors";
@@ -12,6 +13,29 @@ app.use(cors()); app.use(express.json());
 const upload = multer({ dest: "uploads/" });
 const db = new sqlite3.Database("ubernie.db");
 app.locals.db = db;
+
+ // Fail closed when admin authentication is not configured.
+function requireAdmin(req, res) {
+  const expected = process.env.ADMIN_KEY;
+  const supplied = req.get("x-admin-key");
+  if (typeof expected !== "string" || expected.length === 0) {
+    res.status(503).json({ error: "admin authentication is not configured" });
+    return false;
+  }
+  if (typeof supplied !== "string" || supplied.length === 0) {
+    res.status(401).json({ error: "unauthorized" });
+    return false;
+  }
+  const expectedBuffer = Buffer.from(expected, "utf8");
+  const suppliedBuffer = Buffer.from(supplied, "utf8");
+  if (expectedBuffer.length !== suppliedBuffer.length ||
+      !timingSafeEqual(expectedBuffer, suppliedBuffer)) {
+    res.status(401).json({ error: "unauthorized" });
+    return false;
+  }
+  return true;
+}
+
 app.use(adsRouter);
 
 // --- TABLES ---
@@ -46,11 +70,11 @@ app.post("/api/claims", claimLimit, upload.fields([{name:"idfile"},{name:"cipc"}
   });
 });
 app.get("/api/claims", (req,res)=>{
-  if(req.headers["x-admin-key"]!==process.env.ADMIN_KEY) return res.status(401).json({error:"unauthorized"});
+  if (!requireAdmin(req, res)) return;
   db.all(`SELECT * FROM claims ORDER BY created_at DESC`, [], (e,rows)=>res.json(rows));
 });
 app.post("/api/claims/:id/:action", (req,res)=>{
-  if(req.headers["x-admin-key"]!==process.env.ADMIN_KEY) return res.status(401).json({error:"unauthorized"});
+  if (!requireAdmin(req, res)) return;
   const status = req.params.action==="approve" ? "VERIFIED" : "REJECTED";
   db.run(`UPDATE claims SET status=? WHERE id=?`,[status, req.params.id], ()=>res.json({ok:true, status}));
 });
