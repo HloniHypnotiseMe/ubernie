@@ -335,7 +335,7 @@ The immediate goal is a coherent customer-facing Ubernie website whose navigatio
 
 - Audit every existing public route and link, including mobile behaviour, accessibility, page metadata, search/filter behaviour, form validation, error states and empty states.
 - Preserve the existing detailed directory taxonomy (including its 30+ service categories). Do not replace it with a smaller set of top-level brands.
-- Present the nine branded experiences as the top-level product structure, with detailed categories and services beneath the relevant experience:
+- Present the seven approved branded directories as the initial top-level product structure, with detailed categories and services beneath the relevant brand:
   1. **Ubernie Idla Nathi** — food, restaurants, takeaways and dining.
 2. **Sgidla Va** — accommodation, hotels, lodges, guesthouses and stays.
 3. **Sgela** — education, schools, colleges, training and learning.
@@ -343,7 +343,7 @@ The immediate goal is a coherent customer-facing Ubernie website whose navigatio
 5. **Sdwadlo** — fashion, clothing, boutiques and designers.
 6. **Ubuhle** — beauty, salons, spas, cosmetics and beauty services.
 7. **DrinkingWell** — a separate branded destination for drinking places and its own lawful venue services.
-- Them'all is RemoteMall, not a separate tenth experience. Mall Run is a future fulfilment capability within RemoteMall.
+- Them'all is the RemoteMall destination. Preserve it as a legacy destination to reconcile; it is not an additional one of the seven initial brands. Mall Run is a future fulfilment capability within RemoteMall.
 - Keep SmartDrinker distinct from DrinkingWell. SmartDrinker is the chauffeur / take-me-home service for a customer using their own vehicle; DrinkingWell is the venue and lawful alcohol-commerce experience.
 - Do not treat sample listings, mock vouchers, static mall cards, client-side alerts, redirects or demo forms as live marketplace operations.
 - Every customer-facing promise must map to an implemented workflow, a clear limitation, or a deliberately disabled/not-yet-open state.
