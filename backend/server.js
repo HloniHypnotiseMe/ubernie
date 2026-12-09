@@ -93,21 +93,17 @@ app.get("/api/businesses/spazas", (req,res)=>{
   });
 });
 
-// --- NEW: OTP ---
-app.post("/api/otp/request", (req,res)=>{
-  const {phone}=req.body; const code=String(Math.floor(100000+Math.random()*900000));
-  db.run(`INSERT INTO otps(phone,code,expires_at) VALUES(?,?,datetime('now','+5 minutes'))`,[phone,code], ()=>{
-    console.log(`OTP for ${phone}: ${code} - send via WhatsApp later`);
-    res.json({ok:true, debug_code:code});
-  });
+// --- OTP: FAIL CLOSED UNTIL A REAL DELIVERY PROVIDER IS CONFIGURED ---
+// The previous implementation returned the OTP in the public response and
+// logged it, while never delivering it to the user. Do not create or accept
+// verification codes until a real, verified delivery integration exists.
+const otpUnavailable = (_req, res) => res.status(503).json({
+  ok: false,
+  error: "OTP verification is temporarily unavailable: delivery is not configured."
 });
-app.post("/api/otp/verify", (req,res)=>{
-  const {phone,code}=req.body;
-  db.get(`SELECT * FROM otps WHERE phone=? AND code=? AND used=0 AND expires_at > datetime('now') ORDER BY id DESC LIMIT 1`,[phone,code],(e,row)=>{
-    if(!row) return res.status(400).json({ok:false});
-    db.run(`UPDATE otps SET used=1 WHERE id=?`,[row.id], ()=>res.json({ok:true}));
-  });
-});
+
+app.post("/api/otp/request", otpUnavailable);
+app.post("/api/otp/verify", otpUnavailable);
 
 // --- NEW: LEAD + WHATSAPP WEBHOOK (Whatomate replacement) ---
 app.post("/api/lead", (req,res)=>{
