@@ -18,8 +18,11 @@ Renders a complete, interactive storefront:
 """
 from __future__ import annotations
 
+import html as html_lib
 import json
+import math
 import os
+import re
 from pathlib import Path
 
 
@@ -59,15 +62,26 @@ class SiteRenderer:
             or shop.get("services")
             or []
         )
-        # Normalize: ensure id, name, price exist
+        # Normalize untrusted catalogue data before it reaches browser code.
         normalized = []
-        for i, p in enumerate(products):
+        for i, product in enumerate(products):
+            if not isinstance(product, dict):
+                raise ValueError("Each product must be an object")
+            product_id = str(product.get("id") or f"p{i+1}")
+            if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", product_id):
+                raise ValueError("Product IDs may contain only letters, numbers, underscores and hyphens")
+            try:
+                price = float(product.get("price", 0))
+            except (TypeError, ValueError) as exc:
+                raise ValueError("Product prices must be numeric") from exc
+            if not math.isfinite(price) or price < 0:
+                raise ValueError("Product prices must be finite and non-negative")
             normalized.append({
-                "id": p.get("id") or f"p{i+1}",
-                "name": p.get("name", f"Item {i+1}"),
-                "description": p.get("description", ""),
-                "price": float(p.get("price", 0)),
-                "category": p.get("category", ""),
+                "id": product_id,
+                "name": str(product.get("name", f"Item {i+1}"))[:200],
+                "description": str(product.get("description", ""))[:2000],
+                "price": price,
+                "category": str(product.get("category", ""))[:120],
             })
 
         (data_dir / "products.json").write_text(
@@ -131,19 +145,29 @@ class SiteRenderer:
     </div>
 </div>"""
 
+    @staticmethod
+    def _escape(value) -> str:
+        """Escape an untrusted value for an HTML text or quoted-attribute context."""
+        return html_lib.escape(str(value if value is not None else ""), quote=True)
+
     def _head(self, title: str) -> str:
         config = self.site["config"]
+        site_name = self._escape(config.get("site_name", "Shop"))
+        safe_title = self._escape(title)
+        primary_color = str(config.get("primary_color", "#2A9D8F"))
+        if not re.fullmatch(r"#[0-9A-Fa-f]{6}", primary_color):
+            primary_color = "#2A9D8F"
         return f"""<head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{title} — {config['site_name']}</title>
+    <title>{safe_title} — {site_name}</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="assets/c6-config.js"></script>
     <script src="assets/c6-api.js"></script>
     <script src="assets/products.js"></script>
     <script src="assets/cart.js"></script>
     <style>
-        :root {{ --primary: {config['primary_color']}; }}
+        :root {{ --primary: {primary_color}; }}
         .btn-primary {{ background: var(--primary); color: white; transition: opacity 0.15s; }}
         .btn-primary:hover {{ opacity: 0.9; }}
         .product-card {{ transition: transform 0.15s, box-shadow 0.15s; }}
@@ -186,10 +210,10 @@ class SiteRenderer:
 
 <section class="py-20 px-4" style="background: linear-gradient(135deg, {config['primary_color']}22, transparent);">
     <div class="max-w-4xl mx-auto text-center">
-        <h2 class="text-5xl font-bold mb-4">{hero.get('headline', config['site_name'])}</h2>
-        <p class="text-xl text-gray-600 mb-8">{hero.get('subheadline', '')}</p>
+        <h2 class="text-5xl font-bold mb-4">{self._escape(hero.get('headline', config['site_name']))}</h2>
+        <p class="text-xl text-gray-600 mb-8">{self._escape(hero.get('subheadline', ''))}</p>
         <a href="menu.html" class="btn-primary px-8 py-4 rounded-lg text-lg font-bold inline-block">
-            {hero.get('cta', 'Order Now')}
+            {self._escape(hero.get('cta', 'Order Now'))}
         </a>
     </div>
 </section>
@@ -269,7 +293,7 @@ class SiteRenderer:
 <main class="max-w-3xl mx-auto px-4 py-12 flex-grow w-full">
     <h1 class="text-4xl font-bold mb-8">About Us</h1>
     <div class="bg-white rounded-xl p-8 shadow-sm prose max-w-none">
-        <p class="text-gray-700 text-lg leading-relaxed">{story}</p>
+        <p class="text-gray-700 text-lg leading-relaxed">{self._escape(story)}</p>
     </div>
 </main>
 {self._footer()}
@@ -284,7 +308,7 @@ class SiteRenderer:
         hours = shop.get("hours") or {}
 
         hours_rows = "".join(
-            f'<div class="flex justify-between py-2 border-b"><span>{day}</span><span>{h}</span></div>'
+            f'<div class="flex justify-between py-2 border-b"><span>{self._escape(day)}</span><span>{self._escape(h)}</span></div>'
             for day, h in hours.items()
         ) or '<p class="text-gray-400 text-sm">Hours not listed.</p>'
 
@@ -298,9 +322,9 @@ class SiteRenderer:
     <div class="bg-white rounded-xl p-8 shadow-sm">
         <div class="mb-6">
             <h3 class="font-bold mb-2">Get in touch</h3>
-            <p class="text-gray-700">📞 {shop.get('phone') or '—'}</p>
-            <p class="text-gray-700">✉️ {shop.get('email') or '—'}</p>
-            <p class="text-gray-700">📍 {shop.get('address') or '—'}</p>
+            <p class="text-gray-700">📞 {self._escape(shop.get('phone') or '—')}</p>
+            <p class="text-gray-700">✉️ {self._escape(shop.get('email') or '—')}</p>
+            <p class="text-gray-700">📍 {self._escape(shop.get('address') or '—')}</p>
         </div>
         <div>
             <h3 class="font-bold mb-2">Opening Hours</h3>
@@ -388,14 +412,17 @@ class SiteRenderer:
         shop_id = self.site["shop"].get("id", "unknown")
         merchant_id = self.site["shop"].get("remotepay_merchant_id") or f"merchant_{shop_id}"
 
+        def safe_script_json(value):
+            return json.dumps(value, ensure_ascii=True).replace("<", r"\\u003c").replace(">", r"\\u003e").replace("&", r"\\u0026")
+
         config_js = (
-            f"window.C6_CONFIG = {{\n"
-            f"  apiBaseUrl: {json.dumps(self.api_base_url)},\n"
-            f"  shopId: {json.dumps(shop_id)},\n"
-            f"  merchantId: {json.dumps(merchant_id)},\n"
-            f"  brandId: 'ubernie',\n"
-            f"  sourceSystem: 'c6_generated_site',\n"
-            f"}};\n"
+            "window.C6_CONFIG = {\n"
+            f"  apiBaseUrl: {safe_script_json(self.api_base_url)},\n"
+            f"  shopId: {safe_script_json(shop_id)},\n"
+            f"  merchantId: {safe_script_json(merchant_id)},\n"
+            "  brandId: 'ubernie',\n"
+            "  sourceSystem: 'c6_generated_site',\n"
+            "};\n"
         )
         (assets_dir / "c6-config.js").write_text(config_js, encoding="utf-8")
 
@@ -460,107 +487,144 @@ const C6 = (() => {
 """
         (assets_dir / "c6-api.js").write_text(c6_api_js, encoding="utf-8")
 
-        products_js = """// Product grid renderer
+        products_js = """// Product grid renderer — build nodes, never interpolate merchant data into HTML.
 async function renderProductGrid(containerId, opts = {}) {
   const container = document.getElementById(containerId);
   if (!container) return;
-
   try {
-    const r = await fetch('data/products.json');
-    if (!r.ok) throw new Error('Failed to load products');
-    let products = await r.json();
+    const response = await fetch('data/products.json');
+    if (!response.ok) throw new Error('Failed to load products');
+    let products = await response.json();
+    if (!Array.isArray(products)) throw new Error('Invalid product catalogue');
+    if (opts.limit) products = products.slice(0, opts.limit);
+    container.replaceChildren();
     if (!products.length) {
-      container.innerHTML = '<div class="text-gray-400 text-sm col-span-3 p-8 text-center border-2 border-dashed rounded-lg">No products listed yet.</div>';
+      const empty = document.createElement('div');
+      empty.className = 'text-gray-400 text-sm col-span-3 p-8 text-center border-2 border-dashed rounded-lg';
+      empty.textContent = 'No products listed yet.';
+      container.appendChild(empty);
       return;
     }
-    if (opts.limit) products = products.slice(0, opts.limit);
-
-    container.innerHTML = products.map(p => `
-      <div class="product-card bg-white rounded-xl shadow-sm overflow-hidden">
-        <div class="p-6">
-          <h3 class="font-bold text-lg mb-1">${escapeHtml(p.name)}</h3>
-          ${p.description ? `<p class="text-gray-500 text-sm mb-3">${escapeHtml(p.description)}</p>` : ''}
-          <div class="flex justify-between items-center mt-4">
-            <span class="font-bold text-lg">R${p.price.toFixed(2)}</span>
-            <button onclick="addToCart('${p.id}', '${escapeJs(p.name)}', ${p.price})"
-                    class="btn-primary px-4 py-2 rounded-lg text-sm">
-              Add
-            </button>
-          </div>
-        </div>
-      </div>
-    `).join('');
-  } catch (e) {
-    container.innerHTML = `<div class="text-red-500 text-sm col-span-3">Error loading products: ${e.message}</div>`;
+    for (const product of products) {
+      const price = Number(product.price);
+      if (!Number.isFinite(price) || price < 0) continue;
+      const card = document.createElement('div');
+      card.className = 'product-card bg-white rounded-xl shadow-sm overflow-hidden';
+      const body = document.createElement('div');
+      body.className = 'p-6';
+      const name = document.createElement('h3');
+      name.className = 'font-bold text-lg mb-1';
+      name.textContent = String(product.name ?? '');
+      body.appendChild(name);
+      if (product.description) {
+        const description = document.createElement('p');
+        description.className = 'text-gray-500 text-sm mb-3';
+        description.textContent = String(product.description);
+        body.appendChild(description);
+      }
+      const footer = document.createElement('div');
+      footer.className = 'flex justify-between items-center mt-4';
+      const priceLabel = document.createElement('span');
+      priceLabel.className = 'font-bold text-lg';
+      priceLabel.textContent = 'R' + price.toFixed(2);
+      const add = document.createElement('button');
+      add.type = 'button';
+      add.className = 'btn-primary px-4 py-2 rounded-lg text-sm';
+      add.textContent = 'Add';
+      add.addEventListener('click', () => addToCart(String(product.id), String(product.name ?? ''), price));
+      footer.append(priceLabel, add);
+      body.appendChild(footer);
+      card.appendChild(body);
+      container.appendChild(card);
+    }
+  } catch (_) {
+    container.textContent = 'Products could not be loaded. Please try again later.';
   }
 }
-
-function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
-function escapeJs(s) { return String(s).replace(/\\\\/g, '\\\\\\\\').replace(/'/g, "\\\\'"); }
-"""
+""";
         (assets_dir / "products.js").write_text(products_js, encoding="utf-8")
 
-        cart_js = """// Shopping Cart
-let cart = JSON.parse(localStorage.getItem('cart') || '[]');
-
-function saveCart() { localStorage.setItem('cart', JSON.stringify(cart)); updateCartCount(); }
-
+        cart_js = """// Shopping Cart — untrusted values are rendered with textContent.
+const CART_STORAGE_KEY = 'ubernie_cart_' + String(window.C6_CONFIG?.shopId || 'unknown');
+function readCart() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(CART_STORAGE_KEY) || '[]');
+    if (!Array.isArray(saved)) return [];
+    return saved.filter(i => i && typeof i.id === 'string' &&
+      typeof i.name === 'string' && Number.isFinite(Number(i.price)) &&
+      Number(i.price) >= 0 && Number.isInteger(Number(i.qty)) && Number(i.qty) > 0)
+      .map(i => ({ id: i.id, name: i.name, price: Number(i.price), qty: Number(i.qty) }));
+  } catch (_) { return []; }
+}
+let cart = readCart();
+function saveCart() { localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cart)); updateCartCount(); }
 function addToCart(id, name, price) {
-  const existing = cart.find(i => i.id === id);
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(String(id)) || !Number.isFinite(Number(price)) || Number(price) < 0) return;
+  const existing = cart.find(i => i.id === String(id));
   if (existing) existing.qty++;
-  else cart.push({ id, name, price, qty: 1 });
+  else cart.push({ id: String(id), name: String(name), price: Number(price), qty: 1 });
   saveCart();
   const modal = document.getElementById('cart-modal');
-  if (modal) openCart(); else alert(name + ' added');
+  if (modal) openCart(); else alert(String(name) + ' added');
 }
-
 function updateCartCount() {
   const el = document.getElementById('cart-count');
-  if (el) el.textContent = cart.reduce((s, i) => s + i.qty, 0);
+  if (el) el.textContent = cart.reduce((sum, item) => sum + item.qty, 0);
 }
-
 function openCart() {
   const modal = document.getElementById('cart-modal');
   if (modal) modal.classList.remove('hidden');
   renderCart();
 }
-
 function closeCart() {
   const modal = document.getElementById('cart-modal');
   if (modal) modal.classList.add('hidden');
 }
-
 function renderCart() {
   const items = document.getElementById('cart-items');
   const total = document.getElementById('cart-total');
   if (!items) return;
+  items.replaceChildren();
   if (!cart.length) {
-    items.innerHTML = '<p class="text-gray-400 text-sm py-4">Your cart is empty.</p>';
+    const empty = document.createElement('p');
+    empty.className = 'text-gray-400 text-sm py-4';
+    empty.textContent = 'Your cart is empty.';
+    items.appendChild(empty);
   } else {
-    items.innerHTML = cart.map((i, idx) => `
-      <div class="flex justify-between items-center py-3 border-b">
-        <div>
-          <div class="font-medium">${i.name}</div>
-          <div class="text-xs text-gray-500">R${i.price.toFixed(2)} x ${i.qty}</div>
-        </div>
-        <div class="flex items-center gap-3">
-          <span class="font-mono">R${(i.price * i.qty).toFixed(2)}</span>
-          <button onclick="removeFromCart(${idx})" class="text-red-400 text-xs">×</button>
-        </div>
-      </div>
-    `).join('');
+    cart.forEach((item, index) => {
+      const row = document.createElement('div');
+      row.className = 'flex justify-between items-center py-3 border-b';
+      const details = document.createElement('div');
+      const name = document.createElement('div');
+      name.className = 'font-medium';
+      name.textContent = item.name;
+      const quantity = document.createElement('div');
+      quantity.className = 'text-xs text-gray-500';
+      quantity.textContent = 'R' + item.price.toFixed(2) + ' x ' + item.qty;
+      details.append(name, quantity);
+      const actions = document.createElement('div');
+      actions.className = 'flex items-center gap-3';
+      const lineTotal = document.createElement('span');
+      lineTotal.className = 'font-mono';
+      lineTotal.textContent = 'R' + (item.price * item.qty).toFixed(2);
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'text-red-400 text-xs';
+      remove.textContent = '×';
+      remove.addEventListener('click', () => removeFromCart(index));
+      actions.append(lineTotal, remove);
+      row.append(details, actions);
+      items.appendChild(row);
+    });
   }
-  const sum = cart.reduce((s, i) => s + i.price * i.qty, 0);
+  const sum = cart.reduce((value, item) => value + item.price * item.qty, 0);
   if (total) total.textContent = 'R' + sum.toFixed(2);
 }
-
-function removeFromCart(idx) { cart.splice(idx, 1); saveCart(); renderCart(); }
-
+function removeFromCart(index) { cart.splice(index, 1); saveCart(); renderCart(); }
 function checkout() {
   if (!cart.length) { alert('Cart is empty'); return; }
   window.location.href = 'checkout.html';
 }
-
 function openDeliveryWidget() {
   const el = document.getElementById('delivery-widget-result');
   const area = prompt('Enter your area (e.g., Soweto):');
@@ -568,142 +632,116 @@ function openDeliveryWidget() {
   if (el) el.textContent = 'Checking...';
   C6.checkDelivery(area).then(res => {
     const msg = res.available
-      ? `✅ Delivery available in ${res.area} — ${res.fee_display} (~${res.eta_minutes} min)`
-      : `❌ ${res.message}`;
-    if (el) el.innerHTML = msg;
-    else alert(msg);
-  }).catch(e => {
-    const msg = 'Error: ' + e.message;
+      ? '✅ Delivery available in ' + String(res.area) + ' — ' + String(res.fee_display) + ' (~' + String(res.eta_minutes) + ' min)'
+      : '❌ ' + String(res.message || 'Delivery is unavailable');
     if (el) el.textContent = msg; else alert(msg);
-  });
+  }).catch(() => { if (el) el.textContent = 'Delivery check failed.'; });
 }
-
 async function checkDeliveryAvailability() {
   const area = document.getElementById('customer-area').value.trim();
   const el = document.getElementById('delivery-result');
   if (!area) { el.textContent = 'Enter an area first.'; return; }
   el.textContent = 'Checking...';
   try {
-    const res = await C6.checkDelivery(area);
-    if (res.available) {
-      el.dataset.available = '1';
-      el.innerHTML = `✅ Delivery available in ${res.area} — ${res.fee_display} (~${res.eta_minutes} min)`;
-    } else {
-      el.dataset.available = '0';
-      el.innerHTML = `❌ ${res.message}`;
-    }
-  } catch (e) {
+    const result = await C6.checkDelivery(area);
+    el.dataset.available = result.available ? '1' : '0';
+    el.textContent = result.available
+      ? '✅ Delivery available in ' + String(result.area) + ' — ' + String(result.fee_display) + ' (~' + String(result.eta_minutes) + ' min)'
+      : '❌ ' + String(result.message || 'Delivery is unavailable');
+  } catch (_) {
     el.dataset.available = '0';
-    el.textContent = 'Error: ' + e.message;
+    el.textContent = 'Delivery check failed.';
   }
 }
-
 async function submitOrder() {
   const btn = document.getElementById('pay-btn');
   const status = document.getElementById('order-status');
   btn.disabled = true;
   status.textContent = 'Creating order...';
-
   try {
     const name = document.getElementById('customer-name').value.trim();
     const email = document.getElementById('customer-email').value.trim();
     const area = document.getElementById('customer-area').value.trim();
-
-    // Only send delivery_area if we confirmed delivery is available.
-    // Otherwise the order goes through as pickup — no surprise fees.
     const deliveryOk = document.getElementById('delivery-result')?.dataset.available === '1';
-    const deliveryArea = deliveryOk ? area : null;
-
-    // Step 1: create the payment — get back a redirect URL to the gateway
-    const order = await C6.createPayment(cart, { name, email, deliveryArea });
-
-    // Save what we need to remember for when the customer returns
+    const order = await C6.createPayment(cart, { name, email, deliveryArea: deliveryOk ? area : null });
     sessionStorage.setItem('pending_order', JSON.stringify({
-      order_id: order.order_id,
-      payment_id: order.payment_id,
-      amount_display: order.amount_display,
+      order_id: order.order_id, payment_id: order.payment_id, amount_display: order.amount_display,
     }));
-
-    // Clear cart now — the customer is committed to paying
     cart = [];
     saveCart();
-
-    // Step 2: redirect to the gateway (SimplyBlu, or our mock in dev)
-    status.innerHTML = `<div class="p-4 bg-blue-50 border border-blue-200 rounded">
-      Order <b>${order.order_id}</b> created. Redirecting to secure payment...
-    </div>`;
-
-    setTimeout(() => { window.location.href = order.payment_url; }, 400);
-
-  } catch (e) {
-    status.innerHTML = `<div class="p-4 bg-red-50 border border-red-200 rounded">Error: ${e.message}</div>`;
+    status.textContent = 'Order ' + String(order.order_id) + ' created. Redirecting to secure payment...';
+    const paymentUrl = new URL(order.payment_url, window.location.href);
+    if (paymentUrl.protocol !== 'https:' && paymentUrl.hostname !== '127.0.0.1' && paymentUrl.hostname !== 'localhost') {
+      throw new Error('The payment provider returned an invalid checkout URL.');
+    }
+    window.location.href = paymentUrl.href;
+  } catch (_) {
+    status.textContent = 'We could not create your order. Please try again or contact the shop.';
     btn.disabled = false;
   }
 }
-
-// Checkout page: render summary OR redirect if cart empty
-if (document.getElementById('checkout-summary')) {
+function appendSummaryLine(parent, label, value, className) {
+  const row = document.createElement('div');
+  row.className = className || 'flex justify-between py-1';
+  const left = document.createElement('span');
+  left.textContent = label;
+  const right = document.createElement('span');
+  right.textContent = value;
+  row.append(left, right);
+  parent.appendChild(row);
+}
+const checkoutSummary = document.getElementById('checkout-summary');
+if (checkoutSummary) {
+  checkoutSummary.replaceChildren();
   if (!cart.length) {
-    document.getElementById('checkout-summary').innerHTML =
-      '<div class="text-gray-500">Your cart is empty. Redirecting to menu...</div>';
-    // Disable the pay button so no one can proceed
-    const btn = document.getElementById('pay-btn');
-    if (btn) { btn.disabled = true; btn.classList.add('opacity-50', 'cursor-not-allowed'); }
+    const message = document.createElement('div');
+    message.className = 'text-gray-500';
+    message.textContent = 'Your cart is empty. Redirecting to menu...';
+    checkoutSummary.appendChild(message);
+    const button = document.getElementById('pay-btn');
+    if (button) { button.disabled = true; button.classList.add('opacity-50', 'cursor-not-allowed'); }
     setTimeout(() => { window.location.href = 'menu.html'; }, 1500);
   } else {
-    const sum = cart.reduce((s, i) => s + i.price * i.qty, 0);
-    document.getElementById('checkout-summary').innerHTML =
-      cart.map(i => `<div class="flex justify-between py-1"><span>${i.name} x${i.qty}</span><span>R${(i.price*i.qty).toFixed(2)}</span></div>`).join('')
-      + `<div class="flex justify-between font-bold pt-3 border-t mt-3"><span>Subtotal</span><span>R${sum.toFixed(2)}</span></div>`;
+    const sum = cart.reduce((value, item) => value + item.price * item.qty, 0);
+    cart.forEach(item => appendSummaryLine(checkoutSummary, item.name + ' x' + item.qty, 'R' + (item.price * item.qty).toFixed(2)));
+    appendSummaryLine(checkoutSummary, 'Subtotal', 'R' + sum.toFixed(2), 'flex justify-between font-bold pt-3 border-t mt-3');
   }
 }
-
-// Thank-you page: fetch order status by order_id (from URL or session)
 if (document.getElementById('order-details')) {
   const params = new URLSearchParams(location.search);
   const orderId = params.get('order_id');
-  const paymentId = params.get('payment_id');
-
   async function loadOrder() {
     const el = document.getElementById('order-details');
-    const pending = JSON.parse(sessionStorage.getItem('pending_order') || 'null');
+    let pending = null;
+    try { pending = JSON.parse(sessionStorage.getItem('pending_order') || 'null'); } catch (_) {}
     const oid = orderId || (pending && pending.order_id);
-    const pid = paymentId || (pending && pending.payment_id);
-
-    if (!oid) {
-      el.innerHTML = '<p class="text-gray-500">No recent order found.</p>';
-      return;
-    }
-
+    if (!oid) { el.textContent = 'No recent order found.'; return; }
     try {
       const base = (window.C6_CONFIG?.apiBaseUrl || '').replace(/\/$/, '');
-      const res = await fetch(base + '/api/orders/' + oid);
-      if (!res.ok) throw new Error('Order lookup failed');
-      const order = await res.json();
-      const rider = order.rider;
-      el.innerHTML = `
-        <p class="text-sm text-gray-500 mb-1">Order ID</p>
-        <p class="font-mono mb-4">${order.order_id}</p>
-        <p class="text-sm text-gray-500 mb-1">Status</p>
-        <p class="mb-4 capitalize">${order.status.replace(/_/g, ' ')}</p>
-        ${order.total_minor ? `
-          <p class="text-sm text-gray-500 mb-1">Total paid</p>
-          <p class="mb-4">R${(order.total_minor / 100).toFixed(2)}</p>
-        ` : ''}
-        ${rider ? `
-          <p class="text-sm text-gray-500 mb-1">Your rider</p>
-          <p>🛵 ${rider.full_name}${rider.phone ? ` · ${rider.phone}` : ''}</p>
-        ` : ''}
-      `;
+      const response = await fetch(base + '/api/orders/' + encodeURIComponent(oid));
+      if (!response.ok) throw new Error('lookup failed');
+      const order = await response.json();
+      el.replaceChildren();
+      const addField = (label, value, classes) => {
+        const caption = document.createElement('p');
+        caption.className = 'text-sm text-gray-500 mb-1';
+        caption.textContent = label;
+        const content = document.createElement('p');
+        content.className = classes || 'mb-4';
+        content.textContent = String(value ?? '—');
+        el.append(caption, content);
+      };
+      addField('Order ID', order.order_id, 'font-mono mb-4');
+      addField('Status', String(order.status || '').replace(/_/g, ' '), 'mb-4 capitalize');
+      if (Number.isFinite(Number(order.total_minor))) addField('Total paid', 'R' + (Number(order.total_minor) / 100).toFixed(2));
+      if (order.rider) addField('Your rider', '🛵 ' + String(order.rider.full_name || '') + (order.rider.phone ? ' · ' + String(order.rider.phone) : ''));
       sessionStorage.removeItem('pending_order');
-    } catch (e) {
-      el.innerHTML = `<p class="text-red-500 text-sm">Could not load order: ${e.message}</p>`;
+    } catch (_) {
+      el.textContent = 'Could not load your order details. Please refresh or contact the shop.';
     }
   }
-
   loadOrder();
 }
-
 updateCartCount();
-"""
+""";
         (assets_dir / "cart.js").write_text(cart_js, encoding="utf-8")
