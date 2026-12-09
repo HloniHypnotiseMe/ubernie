@@ -314,3 +314,117 @@ Do not treat a README, skill name, template declaration or UI preview as proof o
 **Meaning of GO:** work is authorised to start. GO is not a completion claim. A step becomes VERIFIED only after its stated evidence is captured. Do not mark a capability integrated, live or production-ready merely because its repository has been found or cloned.
 
 **Execution guardrails:** preserve dirty/untracked files; inspect before copying; pin source versions; respect licences; keep Ubernie independently operable; keep payment truth server/provider authoritative; never expose secrets or customer data in audit output.
+
+---
+
+## 12. Master build sequence — website first, delivery network later
+
+This section sets the execution order for the current Ubernie programme. It does not certify any capability as WORKS, VERIFIED or LIVE.
+
+### Phase 0 — Protect the existing product and establish the baseline
+
+- Re-read this charter and inspect the exact target branch, current main commit, open pull requests, CI, deployment configuration and production evidence.
+- Reconcile the GitHub source with the owner's Windows working copy before changing overlapping files. Preserve every modified, untracked and backup file; do not reset, clean, overwrite, stage-all or discard work.
+- Map the actual public website, API, database, generated-site storage, payment provider, reverse proxy, backups and rollback path.
+- Keep the deployed commit and production state UNKNOWN until direct evidence proves them.
+- Record a baseline of routes, forms, API contracts, data models, tests, security findings and broken journeys.
+
+### Phase 1 — Make the existing website genuinely work (first delivery priority)
+
+The immediate goal is a coherent customer-facing Ubernie website whose navigation, listings, business profiles, search, registration, claims, deals and marketplace journeys do what the interface promises.
+
+- Audit every existing public route and link, including mobile behaviour, accessibility, page metadata, search/filter behaviour, form validation, error states and empty states.
+- Preserve the existing detailed directory taxonomy (including its 30+ service categories). Do not replace it with a smaller set of top-level brands.
+- Present the seven approved branded directories as the initial top-level product structure, with detailed categories and services beneath the relevant brand:
+  1. **Ubernie Idla Nathi** — food, restaurants, takeaways and dining.
+2. **Sgidla Va** — accommodation, hotels, lodges, guesthouses and stays.
+3. **Sgela** — education, schools, colleges, training and learning.
+4. **Car-La-Hurry** — automotive, dealerships, mechanics, parts and services.
+5. **Sdwadlo** — fashion, clothing, boutiques and designers.
+6. **Ubuhle** — beauty, salons, spas, cosmetics and beauty services.
+7. **DrinkingWell** — a separate branded destination for drinking places and its own lawful venue services.
+- Them'all is the RemoteMall destination. Preserve it as a legacy destination to reconcile; it is not an additional one of the seven initial brands. Mall Run is a future fulfilment capability within RemoteMall.
+- Keep SmartDrinker distinct from DrinkingWell. SmartDrinker is the chauffeur / take-me-home service for a customer using their own vehicle; DrinkingWell is the venue and lawful alcohol-commerce experience.
+- Do not treat sample listings, mock vouchers, static mall cards, client-side alerts, redirects or demo forms as live marketplace operations.
+- Every customer-facing promise must map to an implemented workflow, a clear limitation, or a deliberately disabled/not-yet-open state.
+
+### Phase 2 — Complete the platform behind the website
+
+- Reconcile competing implementations before adding more: the Web Department waitlist/zone model and Laravel delivery-waitlist migrations currently appear to have different schemas and activation thresholds.
+- Establish one authoritative source of truth for merchant identity, tenant/site identity, listings, catalogue, offers, orders, payments, vouchers, fulfilment and customer state.
+- Complete secure merchant onboarding, business verification, listing moderation, claims, generated storefronts, content management, admin operations, notifications, audit trails and support workflows.
+- Resolve generated-site path and tenant isolation; apply context-safe output escaping, safe cart isolation and publish/preview/rollback controls.
+- Keep C6 services optional and replaceable. RemotePay integration remains server-to-server; provider-confirmed events, not browser redirects, establish payment truth.
+- Fix and continuously verify CI before treating code as releasable. Resolve the known Web Department test-collection failures and review the existing open payment-state PR before creating duplicate payment logic.
+
+### Phase 3 — Commercial readiness
+
+- Prove the full server-authoritative order and payment lifecycle, including amount/currency/merchant identity checks, signed webhook verification, idempotency, retries, reconciliation, refunds, disputes and audit evidence.
+- Build the real voucher lifecycle: publish, eligibility, claim/reserve, merchant validation, redeem, expire, reverse/refund and settlement. A claim is not a redemption or a paid transaction.
+- Prove booking, availability, fulfilment, merchant reporting, customer support and financial reconciliation for each experience that offers them.
+- Keep unconfigured, simulated or unverified provider integrations visibly non-live.
+
+### Phase 4 — Growth and expansion
+
+- Once core journeys are proven, activate measurable merchant/customer acquisition, mall partnerships, category expansion, regional rollout and retention.
+- Use verified conversion, transaction, fulfilment, repeat-use and unit-economics data; do not market forecasts or waiting-list counts as realised demand.
+
+### Phase 5 — EVs and owner-driver delivery (later phase)
+
+This is a destination, not the initial build priority. Earlier phases should preserve the data and extension points needed for it, but must not activate a delivery network prematurely.
+
+- Prepare opt-in driver and store interest capture, KYC/consent states, merchant locations, delivery zones, demand measurement and auditable transaction events.
+- Later prove EV ownership/funding arrangements, vehicle specifications with manufacturers, insurance, maintenance, charging, safety, driver protections, dispatch, proof of delivery, payouts and support.
+- Official Ubernie delivery vehicles require approved green/black/white Ubernie branding and a documented operating standard.
+- Funding and per-drop repayment proposals require affordability, transparent deductions, asset ownership, default and consumer/driver-protection review. Never promise earnings or repayment capacity without measured evidence.
+- Mall Run remains a RemoteMall fulfilment layer. Mall management/hub permissions are separate from each tenant's opt-in.
+- DrinkingWell alcohol delivery requires a separately reviewed legal/compliance operating model, licensed merchant eligibility, age verification and safe handover controls. Do not enable it from a generic liquor-category listing.
+
+### Release gate for every phase
+
+No phase is complete because its page or code exists. Require focused tests, full relevant CI, security review, real-environment verification, monitoring, backup/restore and rollback evidence. Report BUILT / PROVEN / MISSING / OVERLOOKED / BLOCKED / NEXT WIN, and label each capability EXISTS / WORKS / VERIFIED / LIVE accurately.
+
+The detailed work register and dependency map live in docs/UBERNIE_MASTER_BUILD_ROADMAP.md.
+
+
+### 12.1 PremiumPress-style multi-directory and advertising architecture
+
+The commercial directory portfolio is a set of standalone branded niche directories, not one directory with ordinary category pages renamed as brands. The initial named portfolio is:
+
+1. **Ubernie Idla Nathi** — food, restaurants, takeaways and dining.
+2. **Sgidla Va** — accommodation, hotels, lodges, guesthouses and stays.
+3. **Sgela** — education, schools, colleges, training and learning.
+4. **Car-La-Hurry** — automotive, dealerships, mechanics, parts and services.
+5. **Sdwadlo** — fashion, clothing, boutiques and designers.
+6. **Ubuhle** — beauty, salons, spas, cosmetics and beauty services.
+7. **DrinkingWell** — a separate branded destination for drinking places and its own lawful venue services.
+
+Do not silently collapse this portfolio into the broader legacy Ubernie category list. Reconcile additional destinations (including property, health, grave/funeral, associations and RemoteMall) against the product owner's brand register before treating them as part of this advertising portfolio. Keep Them'all = RemoteMall where that product is in scope; it is not an extra directory invented by category count. SmartDrinker remains a distinct chauffeur service, not the DrinkingWell directory.
+
+**Directory engine:** one shared engine, with independently configurable brand identity, domain/subdomain/path, logo, visual theme, homepage, navigation, taxonomy, listing rules, SEO metadata, sitemap/canonical URLs, editorial content, local search and analytics. Each brand operates as its own destination while reusing shared merchant identities and platform services. A merchant can appear in multiple directories through explicit brand/category assignments; do not duplicate merchant identity records.
+
+**Advertising engine:** each brand owns its own inventory namespace. A placement is defined by brand, page/context, slot, format, device, audience/geo rules, date window, pricing model, capacity and approval requirements. Initial saleable products include homepage hero/leaderboard, category banner, search placement, featured listing/native sponsored card, sidebar/display placement and newsletter sponsorship. Network-wide campaigns are a parent buy with explicit child allocations to selected brands/placements. No campaign may silently consume another brand's inventory.
+
+**Advertiser journey:** advertiser account and business verification → select brand(s) → choose placement/package → see live availability and rate → reserve inventory with expiry → upload creative and destination → moderation/approval → checkout through RemotePay server-to-server → confirmed paid booking → scheduled campaign delivery → performance report → renewal/closeout. Advertisers can only access their own accounts, creatives, campaigns, invoices and reports. Staff roles have scoped review and override permissions.
+
+**Campaign delivery and measurement:** server-side campaign eligibility and scheduling; safe creative storage and validation; responsive slot rendering; clear sponsored labels; destination/link validation; impression and click event collection with bot filtering, deduplication and privacy controls; event reconciliation; campaign pacing and delivery status; brand/placement/campaign reporting. Raw events, deduplicated metrics and billable metrics must be distinguishable. Do not promise impressions or unique reach until measurement is implemented and validated.
+
+**Revenue command centre:** role-scoped views for network, brand, placement, advertiser and campaign. Track booked, paid, delivered, remaining, refunded and recognised amounts separately. Report inventory occupancy, fill rate, pacing, impressions, clicks, CTR, effective CPM where appropriate, conversions only where consented and measurable, receivables, refunds and revenue attribution. A campaign's gross payment is not automatically recognised revenue or merchant payout.
+
+**Shared platform services:** canonical merchant identity, directory/listing assignments, taxonomy, search, advertiser identity, inventory, campaign/order records, RemotePay payment boundary, subscriptions where relevant, event analytics, moderation, notifications and audit trail. Brand-specific content, rates, inventory, contracts, reports and permissions remain partitioned by brand. Avoid six separate apps or separate payment integrations.
+
+**Current advertising evidence (main baseline 2026-12-07):**
+- advertise.html is a static generic Ubernie rate card and links to claim.html?source=advertise; this is not advertiser booking.
+- backend/ads.js serves SQLite banners records by placement/category/mall; it has no brand filter or campaign/advertiser booking model.
+- backend/server.js creates a basic banners table at startup; the schema has no brand, campaign, inventory reservation, invoice, payment reference, creative approval, event ledger or advertiser ownership model.
+- banner.js records simple impression/click increments and inserts ad data using innerHTML; tracking is neither deduplicated nor billable-grade and creative rendering needs security hardening.
+- category.html applies a BRANDS heading map to categories. This is brand-themed category rendering, not independently configurable standalone directories.
+- The existing ad prototype is useful to preserve as a reference, but must not be advertised as a completed advertising platform.
+
+**Critical product decisions before code:**
+1. Confirm canonical public URL strategy: separate domains, subdomains or brand paths. Support more than one mapping strategy only if it does not fragment SEO or tenant identity.
+2. Confirm the exact initial brand register and how legacy destinations (property, health, grave/funeral, associations, RemoteMall) relate to it.
+3. Decide initial placement catalogue and whether pricing is flat-duration, CPM, CPC, sponsorship package or a controlled combination. Do not sell CPM/CPC until measurement and fraud controls support it.
+4. Define booking/reservation expiry, campaign approval SLA, cancellation/refund rules, creative policy, advertiser verification and tax/invoice requirements.
+5. Define brand-level revenue ownership, cross-network allocation, commissions, tax treatment and financial reporting.
+6. Define event privacy, consent, retention, bot filtering and reporting methodology.
