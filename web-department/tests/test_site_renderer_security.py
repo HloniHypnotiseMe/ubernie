@@ -1,5 +1,3 @@
-from pathlib import Path
-
 import pytest
 
 from builder.site_generator import SiteGenerator
@@ -28,6 +26,7 @@ def _hostile_site():
     }
     site = SiteGenerator(shop).generate()
     site["config"]["site_name"] = shop["name"]
+    site["config"]["primary_color"] = '" ); background-image: url(javascript:alert(9)); /*'
     site["pages"]["home"]["hero"] = {
         "headline": shop["name"],
         "subheadline": shop["tagline"],
@@ -50,6 +49,8 @@ def test_generated_html_escapes_all_merchant_content(tmp_path):
     index = (tmp_path / "index.html").read_text(encoding="utf-8")
     assert "&lt;img" in index
     assert "&lt;script&gt;" in index
+    assert "--primary: #2A9D8F" in index
+    assert "javascript:alert(9)" not in index
 
     about = (tmp_path / "about.html").read_text(encoding="utf-8")
     assert "&lt;/p&gt;&lt;script&gt;" in about
