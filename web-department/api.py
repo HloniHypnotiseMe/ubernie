@@ -684,6 +684,9 @@ async def mock_checkout_pay(payment_id: str, request: Request):
 async def mock_checkout_cancel(payment_id: str, request: Request):
     """Simulate a cancelled payment."""
     _block_mock_checkout_in_production()
+    payment = repo.get_payment(payment_id)
+    if not payment:
+        raise HTTPException(status_code=404, detail="Payment not found")
     try:
         repo.apply_payment_webhook(
             payment_id,
