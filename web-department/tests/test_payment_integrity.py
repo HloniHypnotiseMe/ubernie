@@ -166,3 +166,34 @@ def test_failed_checkout_record_insert_rolls_back_order_insert(db_factory):
         )
     with db_factory() as db:
         assert db.get(Order, "order-3") is None
+
+
+def test_checkout_rejects_order_payment_amount_mismatch(db_factory):
+    with pytest.raises(ValueError, match="amount mismatch"):
+        repo.create_order_and_payment(
+            order={
+                "order_id": "order-bad",
+                "shop_id": "shop-bad",
+                "merchant_id": "merchant-bad",
+                "items": [],
+                "total_minor": 5000,
+            },
+            payment={
+                "payment_id": "payment-bad",
+                "amount_minor": 4999,
+                "currency": "ZAR",
+                "provider": "test",
+            },
+        )
+    with db_factory() as db:
+        assert db.get(Order, "order-bad") is None
+
+
+def test_confirmation_rejects_conflicting_vat_already_on_confirmed_order(db_factory):
+    seed_checkout(db_factory, payment_status="paid")
+    repo.confirm_paid_order("order-1", "payment-1", vat_minor=1500)
+    with db_factory.begin() as db:
+        order = db.get(Order, "order-1")
+        order.vat_minor = 1499
+    with pytest.raises(ValueError, match="Confirmed order VAT conflicts"):
+        repo.confirm_paid_order("order-1", "payment-1", vat_minor=1500)
