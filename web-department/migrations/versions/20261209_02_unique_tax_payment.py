@@ -30,7 +30,8 @@ def upgrade():
         )
 
     indexes = {item["name"] for item in inspector.get_indexes(TABLE)}
-    if INDEX not in indexes:
+    constraints = {item["name"] for item in inspector.get_unique_constraints(TABLE)}
+    if INDEX not in indexes and INDEX not in constraints:
         op.create_index(INDEX, TABLE, ["payment_id"], unique=True)
 
 
