@@ -509,3 +509,200 @@ def rider_stats(rider_id: str):
         }
     finally:
         s.close()
+
+
+# ---------------------------------------------------------------------------
+# Phase 1C — atomic checkout, payment webhook and VAT confirmation
+# ---------------------------------------------------------------------------
+
+def create_order_and_payment(*, order: Dict[str, Any], payment: Dict[str, Any]) -> tuple[Dict[str, Any], Dict[str, Any]]:
+    """Persist both checkout records in one local database transaction."""
+    s = SessionLocal()
+    try:
+        with s.begin():
+            order_row = Order(
+                id=order["order_id"],
+                shop_id=order["shop_id"],
+                merchant_id=order["merchant_id"],
+                items=order["items"],
+                total_minor=order["total_minor"],
+                delivery=order.get("delivery"),
+                status="awaiting_payment",
+            )
+            s.add(order_row)
+            s.flush()
+            payment_row = Payment(
+                id=payment["payment_id"],
+                order_id=order_row.id,
+                amount_minor=payment["amount_minor"],
+                currency=payment.get("currency", order.get("currency", "ZAR")),
+                provider=payment["provider"],
+                payment_url=payment.get("payment_url"),
+                status="pending",
+            )
+            s.add(payment_row)
+            s.flush()
+            result = (_order_to_dict(order_row), _payment_to_dict(payment_row))
+        return result
+    except Exception:
+        s.rollback()
+        raise
+    finally:
+        s.close()
+
+
+def apply_payment_webhook(
+    payment_id: str,
+    *,
+    expected_order_id: str,
+    amount_minor: int,
+    currency: str,
+    status: str,
+) -> Dict[str, Any]:
+    """Validate and atomically apply an authenticated provider state notification."""
+    normalized_status = status.strip().lower()
+    if normalized_status not in {"paid", "cancelled"}:
+        raise ValueError("Unsupported payment status")
+    if isinstance(amount_minor, bool) or not isinstance(amount_minor, int) or amount_minor < 0:
+        raise ValueError("Invalid payment amount")
+    if not isinstance(currency, str) or len(currency.strip()) != 3:
+        raise ValueError("Invalid payment currency")
+    currency = currency.strip().upper()
+
+    s = SessionLocal()
+    try:
+        with s.begin():
+            # Lock order is always Payment then Order in both state-changing operations.
+            payment = s.query(Payment).filter_by(id=payment_id).with_for_update().one_or_none()
+            if payment is None:
+                raise LookupError("Payment not found")
+            if payment.order_id != expected_order_id:
+                raise ValueError("Payment/order mismatch")
+
+            order = s.query(Order).filter_by(id=payment.order_id).with_for_update().one_or_none()
+            if order is None:
+                raise LookupError("Order not found")
+            if payment.amount_minor != amount_minor or order.total_minor != amount_minor:
+                raise ValueError("Payment amount mismatch")
+            if payment.currency.upper() != currency or order.currency.upper() != currency:
+                raise ValueError("Payment currency mismatch")
+
+            if payment.status == normalized_status:
+                idempotent = True
+            elif payment.status == "paid" and normalized_status == "cancelled":
+                raise ValueError("Cannot reverse a paid payment")
+            elif payment.status == "cancelled" and normalized_status == "paid":
+                raise ValueError("Cannot reverse a cancelled payment")
+            elif payment.status != "pending":
+                raise ValueError("Payment is not in a transitionable state")
+            else:
+                idempotent = False
+                payment.status = normalized_status
+                if normalized_status == "paid":
+                    now = _now()
+                    payment.paid_at = now
+                    order.status = "paid"
+                    order.payment_id = payment.id
+                    order.paid_at = now
+
+            result = {
+                "status": payment.status,
+                "payment": _payment_to_dict(payment),
+                "order": _order_to_dict(order),
+                "idempotent": idempotent,
+            }
+        return result
+    except Exception:
+        s.rollback()
+        raise
+    finally:
+        s.close()
+
+
+def confirm_paid_order(
+    order_id: str,
+    payment_id: str,
+    *,
+    vat_minor: int,
+) -> Dict[str, Any]:
+    """Confirm a verified payment and write its VAT record atomically and idempotently."""
+    if isinstance(vat_minor, bool) or not isinstance(vat_minor, int) or vat_minor < 0:
+        raise ValueError("Invalid VAT amount")
+
+    s = SessionLocal()
+    try:
+        with s.begin():
+            # Match apply_payment_webhook lock order to avoid cross-operation deadlocks.
+            payment = s.query(Payment).filter_by(id=payment_id).with_for_update().one_or_none()
+            if payment is None:
+                raise LookupError("Payment not found")
+            order = s.query(Order).filter_by(id=order_id).with_for_update().one_or_none()
+            if order is None:
+                raise LookupError("Order not found")
+            if payment.order_id != order.id:
+                raise ValueError("Payment/order mismatch")
+            if payment.status != "paid":
+                raise ValueError("Payment is not verified as paid")
+            if payment.amount_minor != order.total_minor:
+                raise ValueError("Payment amount mismatch")
+            if payment.currency.upper() != order.currency.upper():
+                raise ValueError("Payment currency mismatch")
+            if order.payment_id and order.payment_id != payment.id:
+                raise ValueError("Order is already linked to a different payment")
+
+            confirmed_states = {"confirmed", "dispatched", "delivered", "confirmed_pending_dispatch"}
+            was_confirmed = order.status in confirmed_states
+
+            tax = s.query(TaxRecord).filter_by(payment_id=payment.id).with_for_update().one_or_none()
+            created_tax = tax is None
+            if tax is None:
+                tax = TaxRecord(
+                    order_id=order.id,
+                    payment_id=payment.id,
+                    merchant_id=order.merchant_id,
+                    amount_minor=order.total_minor,
+                    vat_minor=vat_minor,
+                    description=f"Order {order.id}",
+                    currency=order.currency,
+                )
+                s.add(tax)
+                s.flush()
+            elif (
+                tax.order_id != order.id
+                or tax.merchant_id != order.merchant_id
+                or tax.amount_minor != order.total_minor
+                or tax.vat_minor != vat_minor
+                or tax.currency.upper() != order.currency.upper()
+            ):
+                raise ValueError("Existing tax record conflicts with confirmation")
+
+            if not was_confirmed:
+                if order.status not in {"paid", "awaiting_payment"}:
+                    raise ValueError("Order is not in a confirmable state")
+                order.status = "confirmed"
+                order.payment_id = payment.id
+                order.vat_minor = vat_minor
+                order.confirmed_at = order.confirmed_at or _now()
+            elif order.vat_minor is None:
+                # Repair a previously confirmed order whose VAT field was not populated.
+                order.vat_minor = vat_minor
+
+            result = {
+                "order": _order_to_dict(order),
+                "tax": {
+                    "id": tax.id,
+                    "order_id": tax.order_id,
+                    "payment_id": tax.payment_id,
+                    "amount_minor": tax.amount_minor,
+                    "vat_minor": tax.vat_minor,
+                    "currency": tax.currency,
+                },
+                "idempotent": not created_tax,
+                "already_confirmed": was_confirmed,
+            }
+        return result
+    except Exception:
+        s.rollback()
+        raise
+    finally:
+        s.close()
