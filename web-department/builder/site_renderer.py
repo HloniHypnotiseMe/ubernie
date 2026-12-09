@@ -719,7 +719,7 @@ if (document.getElementById('order-details')) {
     const oid = orderId || (pending && pending.order_id);
     if (!oid) { el.textContent = 'No recent order found.'; return; }
     try {
-      const base = (window.C6_CONFIG?.apiBaseUrl || '').replace(/\/$/, '');
+      const base = (window.C6_CONFIG?.apiBaseUrl || '').replace(/\\/$/, '');
       const response = await fetch(base + '/api/orders/' + encodeURIComponent(oid));
       if (!response.ok) throw new Error('lookup failed');
       const order = await response.json();
