@@ -146,11 +146,19 @@ class ConfirmOrderRequest(BaseModel):
 
 
 class RemotePayWebhookRequest(BaseModel):
+    event_id: str | None = None
+    event_type: str | None = None
     payment_id: str
+    transaction_id: str | None = None
+    merchant_id: str | None = None
+    brand_id: str | None = None
+    source_system: str | None = None
     order_id: str | None = None
     status: str
-    amount_minor: int | None = None
-    currency: str = "ZAR"
+    amount_minor: int = Field(ge=0)
+    currency: str = Field(default="ZAR", min_length=3, max_length=3)
+    occurred_at: str | None = None
+    provider_reference: str | None = None
 
 
 # ---------------------------------------------------------------------------
@@ -366,22 +374,28 @@ async def create_payment(req: CreatePaymentRequest, request: Request):
     if payment.get("provider_path") == "mock" and payment.get("payment_url", "").startswith("/"):
         payment["payment_url"] = f"{str(request.base_url).rstrip('/')}{payment['payment_url']}"
 
-    # Persist order + payment records
-    repo.create_order(
-        order_id=order_id,
-        shop_id=req.shop_id,
-        merchant_id=merchant_id,
-        items=canonical_items,
-        total_minor=total_minor,
-        delivery=delivery_result,
-    )
-    repo.create_payment_record(
-        payment_id=payment["payment_id"],
-        order_id=order_id,
-        amount_minor=total_minor,
-        provider=payment["provider_path"],
-        payment_url=payment["payment_url"],
-    )
+    # Persist the local order and payment together; never leave a half-checkout.
+    try:
+        repo.create_order_and_payment(
+            order={
+                "order_id": order_id,
+                "shop_id": req.shop_id,
+                "merchant_id": merchant_id,
+                "items": canonical_items,
+                "total_minor": total_minor,
+                "delivery": delivery_result,
+            },
+            payment={
+                "payment_id": payment["payment_id"],
+                "amount_minor": total_minor,
+                "currency": payment.get("currency", "ZAR"),
+                "provider": payment["provider_path"],
+                "payment_url": payment["payment_url"],
+            },
+        )
+    except Exception as exc:
+        log.exception("Could not persist checkout records for order %s", order_id)
+        raise HTTPException(status_code=503, detail="Payment was created but checkout records could not be saved; support must reconcile this payment.") from exc
 
     return {
         "order_id": order_id,
@@ -396,41 +410,35 @@ async def create_payment(req: CreatePaymentRequest, request: Request):
 
 @app.post("/api/orders/confirm")
 async def confirm_order(req: ConfirmOrderRequest):
-    order = repo.get_order(req.order_id)
-    if not order:
-        raise HTTPException(status_code=404, detail="Order not found")
-
-    if order["status"] in ("confirmed", "dispatched", "delivered", "confirmed_pending_dispatch"):
-        return {"status": "already_confirmed", "order_id": req.order_id}
-
+    # The repository locks payment then order, validates every amount/currency
+    # relationship, and writes order confirmation + VAT in one transaction.
     payment = repo.get_payment(req.payment_id)
     if not payment:
         raise HTTPException(status_code=404, detail="Payment not found")
-    if payment["order_id"] != req.order_id:
-        raise HTTPException(status_code=409, detail="Payment does not belong to order")
-    if payment["amount_minor"] != order["total_minor"]:
-        raise HTTPException(status_code=409, detail="Payment amount does not match order")
-    if payment["status"] != "paid":
-        raise HTTPException(status_code=409, detail="Payment is not verified as paid")
+    try:
+        confirmation = repo.confirm_paid_order(
+            req.order_id,
+            req.payment_id,
+            vat_minor=calculate_vat(payment["amount_minor"]),
+        )
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
-    vat_minor = calculate_vat(order["total_minor"])
-    tax_entry = record_transaction(
-        order_id=req.order_id,
-        payment_id=req.payment_id,
-        merchant_id=order["merchant_id"],
-        amount_minor=order["total_minor"],
-        vat_minor=vat_minor,
-        description=f"Order {req.order_id}",
-        customer_reference=None,
-    )
+    order = confirmation["order"]
+    tax_entry = confirmation["tax"]
 
-    repo.update_order_status(
-        req.order_id,
-        status="confirmed",
-        payment_id=req.payment_id,
-        vat_minor=vat_minor,
-        mark_confirmed=True,
-    )
+    # A retry returns the committed result but must never dispatch twice.
+    if confirmation["already_confirmed"]:
+        return {
+            "status": "already_confirmed",
+            "order_id": req.order_id,
+            "vat_minor": order["vat_minor"],
+            "vat_display": f"R{order['vat_minor'] / 100:.2f}",
+            "tax_record": tax_entry,
+            "dispatch": {"dispatched": bool(order.get("rider_id")), "already_assigned": True},
+        }
 
     dispatch_result: Dict[str, Any] = {"dispatched": False}
     delivery_area = (order.get("delivery") or {}).get("area")
@@ -461,8 +469,8 @@ async def confirm_order(req: ConfirmOrderRequest):
     return {
         "status": final["status"],
         "order_id": req.order_id,
-        "vat_minor": vat_minor,
-        "vat_display": f"R{vat_minor / 100:.2f}",
+        "vat_minor": tax_entry["vat_minor"],
+        "vat_display": f"R{tax_entry['vat_minor'] / 100:.2f}",
         "tax_record": tax_entry,
         "dispatch": dispatch_result,
     }
@@ -657,10 +665,17 @@ async def mock_checkout_pay(payment_id: str, request: Request):
     if not payment:
         raise HTTPException(status_code=404, detail="Payment not found")
 
-    # Mark paid in DB
-    paid = repo.mark_payment_paid(payment_id)
-    if paid:
-        repo.update_order_status(paid["order_id"], status="paid", mark_paid=True)
+    # Use the same atomic state transition as the authenticated provider webhook.
+    try:
+        repo.apply_payment_webhook(
+            payment_id,
+            expected_order_id=payment["order_id"],
+            amount_minor=payment["amount_minor"],
+            currency=payment["currency"],
+            status="paid",
+        )
+    except (LookupError, ValueError) as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     order_id = payment["order_id"]
 
     # Redirect back to the merchant return_url.
@@ -677,7 +692,19 @@ async def mock_checkout_pay(payment_id: str, request: Request):
 async def mock_checkout_cancel(payment_id: str, request: Request):
     """Simulate a cancelled payment."""
     _block_mock_checkout_in_production()
-    repo.mark_payment_cancelled(payment_id)
+    payment = repo.get_payment(payment_id)
+    if not payment:
+        raise HTTPException(status_code=404, detail="Payment not found")
+    try:
+        repo.apply_payment_webhook(
+            payment_id,
+            expected_order_id=payment["order_id"],
+            amount_minor=payment["amount_minor"],
+            currency=payment["currency"],
+            status="cancelled",
+        )
+    except (LookupError, ValueError) as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     return RedirectResponse(url=f"/mock-return?payment_id={payment_id}&cancelled=1", status_code=303)
 
 
@@ -762,9 +789,13 @@ async def remotepay_webhook(req: RemotePayWebhookRequest, request: Request):
     raw = await request.body()
     secret = os.getenv("REMOTEPAY_WEBHOOK_SECRET", "")
     supplied = request.headers.get("X-RemotePay-Signature", "")
-    if ENVIRONMENT == "production":
+    event_id_header = request.headers.get("X-RemotePay-Event-Id", "").strip()
+
+    if ENVIRONMENT == "production" or secret:
         if not secret:
             raise HTTPException(status_code=503, detail="RemotePay webhook secret is not configured")
+        if not event_id_header or not req.event_id or not hmac.compare_digest(event_id_header, req.event_id):
+            raise HTTPException(status_code=400, detail="RemotePay event ID header does not match the signed payload")
         expected = hmac.new(secret.encode(), raw, hashlib.sha256).hexdigest()
         if not hmac.compare_digest(expected, supplied):
             raise HTTPException(status_code=401, detail="Invalid webhook signature")
@@ -772,20 +803,36 @@ async def remotepay_webhook(req: RemotePayWebhookRequest, request: Request):
     payment = repo.get_payment(req.payment_id)
     if not payment:
         raise HTTPException(status_code=404, detail="Payment not found")
-    if req.order_id and req.order_id != payment["order_id"]:
-        raise HTTPException(status_code=409, detail="Payment/order mismatch")
-    if req.amount_minor is not None and req.amount_minor != payment["amount_minor"]:
-        raise HTTPException(status_code=409, detail="Payment amount mismatch")
 
-    status = req.status.lower()
+    status = req.status.strip().lower()
     if status in {"paid", "completed", "success", "succeeded"}:
-        repo.mark_payment_paid(req.payment_id)
-        repo.update_order_status(payment["order_id"], status="paid", payment_id=req.payment_id, mark_paid=True)
-        return {"accepted": True, "status": "paid", "payment_id": req.payment_id, "order_id": payment["order_id"]}
-    if status in {"cancelled", "canceled", "failed", "expired"}:
-        repo.mark_payment_cancelled(req.payment_id)
+        normalized_status = "paid"
+    elif status in {"cancelled", "canceled", "failed", "expired"}:
+        normalized_status = "cancelled"
+    else:
         return {"accepted": True, "status": status, "payment_id": req.payment_id, "order_id": payment["order_id"]}
-    return {"accepted": True, "status": status, "payment_id": req.payment_id, "order_id": payment["order_id"]}
+
+    expected_order_id = req.order_id or payment["order_id"]
+    try:
+        applied = repo.apply_payment_webhook(
+            req.payment_id,
+            expected_order_id=expected_order_id,
+            amount_minor=req.amount_minor,
+            currency=req.currency,
+            status=normalized_status,
+        )
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+    return {
+        "accepted": True,
+        "status": applied["status"],
+        "payment_id": req.payment_id,
+        "order_id": applied["order"]["order_id"],
+        "idempotent": applied["idempotent"],
+    }
 
 
 @app.get("/api/payments/{payment_id}")

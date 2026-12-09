@@ -42,6 +42,7 @@ class RemotePayClient:
         self.api_version = api_version
         self.mode = (mode or os.getenv("REMOTEPAY_MODE", "auto")).lower()
         self.timeout = timeout
+        self.api_key = (os.getenv("REMOTEPAY_API_KEY") or "").strip()
 
     # ----------------------------------------------------------------
     # Public API
@@ -139,8 +140,15 @@ class RemotePayClient:
             "idempotency_key": idempotency_key,
             "metadata": metadata,
         }
+        if not self.api_key:
+            raise RemotePayError("REMOTEPAY_API_KEY is required for the RemotePay payment-links API")
+
         with httpx.Client(timeout=self.timeout) as client:
-            r = client.post(url, json=payload)
+            r = client.post(
+                url,
+                json=payload,
+                headers={"Authorization": f"Bearer {self.api_key}"},
+            )
             r.raise_for_status()
             data = r.json()
 

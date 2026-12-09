@@ -19,7 +19,8 @@ def test_production_contract_disables_mock_fallback():
     assert "REMOTEPAY_MODE" in api
     assert "REMOTEPAY_WEBHOOK_SECRET" in api
     assert "REMOTEPAY_MODE: live" in (ROOT / "docker-compose.production.yml").read_text(encoding="utf-8")
-    assert "Payment is not verified as paid" in api
+    repositories = (ROOT / "db" / "repositories.py").read_text(encoding="utf-8")
+    assert "Payment is not verified as paid" in repositories
 
 
 def test_internal_apps_do_not_hardcode_localhost_api():
@@ -129,7 +130,8 @@ def test_checkout_endpoint_uses_server_catalogue_and_server_merchant_identity():
     assert "canonicalize_cart(" in handler
     assert "merchant_id = f\"merchant_{req.shop_id}\"" in handler
     assert "sum(i.price * i.qty for i in req.items)" not in handler
-    assert "items=canonical_items" in handler
+    assert '"items": canonical_items' in handler
+    assert "create_order_and_payment(" in handler
 
 
 def test_daycare_template_exists_in_site_generator():
@@ -140,3 +142,50 @@ def test_daycare_template_exists_in_site_generator():
     assert site["config"]["primary_color"] == "#FF6B35"
     assert "tour" in site["pages"]
     assert "Book FREE Tour" in str(site["pages"]["home"])
+
+
+
+def test_mock_checkout_cancel_uses_atomic_payment_transition():
+    script = """
+import asyncio
+from fastapi.responses import RedirectResponse
+import api
+
+api.ENVIRONMENT = "development"
+calls = []
+api.repo.get_payment = lambda payment_id: {
+    "payment_id": payment_id,
+    "order_id": "order-1",
+    "amount_minor": 2500,
+    "currency": "ZAR",
+}
+def apply(payment_id, **kwargs):
+    calls.append((payment_id, kwargs))
+    return {"status": "cancelled", "idempotent": False}
+api.repo.apply_payment_webhook = apply
+
+async def main():
+    response = await api.mock_checkout_cancel("payment-1", None)
+    assert isinstance(response, RedirectResponse)
+    assert calls == [("payment-1", {
+        "expected_order_id": "order-1",
+        "amount_minor": 2500,
+        "currency": "ZAR",
+        "status": "cancelled",
+    })]
+
+asyncio.run(main())
+"""
+    env = os.environ.copy()
+    env["ENVIRONMENT"] = "development"
+    env["DATABASE_URL"] = "sqlite:///:memory:"
+    env["REMOTEPAY_MODE"] = "mock"
+    result = subprocess.run(
+        [sys.executable, "-c", script],
+        cwd=ROOT,
+        env=env,
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
