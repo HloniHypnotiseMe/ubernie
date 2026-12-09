@@ -314,3 +314,76 @@ Do not treat a README, skill name, template declaration or UI preview as proof o
 **Meaning of GO:** work is authorised to start. GO is not a completion claim. A step becomes VERIFIED only after its stated evidence is captured. Do not mark a capability integrated, live or production-ready merely because its repository has been found or cloned.
 
 **Execution guardrails:** preserve dirty/untracked files; inspect before copying; pin source versions; respect licences; keep Ubernie independently operable; keep payment truth server/provider authoritative; never expose secrets or customer data in audit output.
+
+---
+
+## 12. Master build sequence — website first, delivery network later
+
+This section sets the execution order for the current Ubernie programme. It does not certify any capability as WORKS, VERIFIED or LIVE.
+
+### Phase 0 — Protect the existing product and establish the baseline
+
+- Re-read this charter and inspect the exact target branch, current main commit, open pull requests, CI, deployment configuration and production evidence.
+- Reconcile the GitHub source with the owner's Windows working copy before changing overlapping files. Preserve every modified, untracked and backup file; do not reset, clean, overwrite, stage-all or discard work.
+- Map the actual public website, API, database, generated-site storage, payment provider, reverse proxy, backups and rollback path.
+- Keep the deployed commit and production state UNKNOWN until direct evidence proves them.
+- Record a baseline of routes, forms, API contracts, data models, tests, security findings and broken journeys.
+
+### Phase 1 — Make the existing website genuinely work (first delivery priority)
+
+The immediate goal is a coherent customer-facing Ubernie website whose navigation, listings, business profiles, search, registration, claims, deals and marketplace journeys do what the interface promises.
+
+- Audit every existing public route and link, including mobile behaviour, accessibility, page metadata, search/filter behaviour, form validation, error states and empty states.
+- Preserve the existing detailed directory taxonomy (including its 30+ service categories). Do not replace it with a smaller set of top-level brands.
+- Present the nine branded experiences as the top-level product structure, with detailed categories and services beneath the relevant experience:
+  1. Black Business Locator
+  2. DrinkingWell
+  3. Idla Nathi
+  4. Medical Pages
+  5. Hlabi Properties
+  6. Car-la-Hurry
+  7. Grave Locator
+  8. Associations Directories
+  9. Them'all — RemoteMall
+- Them'all is RemoteMall, not a separate tenth experience. Mall Run is a future fulfilment capability within RemoteMall.
+- Keep SmartDrinker distinct from DrinkingWell. SmartDrinker is the chauffeur / take-me-home service for a customer using their own vehicle; DrinkingWell is the venue and lawful alcohol-commerce experience.
+- Do not treat sample listings, mock vouchers, static mall cards, client-side alerts, redirects or demo forms as live marketplace operations.
+- Every customer-facing promise must map to an implemented workflow, a clear limitation, or a deliberately disabled/not-yet-open state.
+
+### Phase 2 — Complete the platform behind the website
+
+- Reconcile competing implementations before adding more: the Web Department waitlist/zone model and Laravel delivery-waitlist migrations currently appear to have different schemas and activation thresholds.
+- Establish one authoritative source of truth for merchant identity, tenant/site identity, listings, catalogue, offers, orders, payments, vouchers, fulfilment and customer state.
+- Complete secure merchant onboarding, business verification, listing moderation, claims, generated storefronts, content management, admin operations, notifications, audit trails and support workflows.
+- Resolve generated-site path and tenant isolation; apply context-safe output escaping, safe cart isolation and publish/preview/rollback controls.
+- Keep C6 services optional and replaceable. RemotePay integration remains server-to-server; provider-confirmed events, not browser redirects, establish payment truth.
+- Fix and continuously verify CI before treating code as releasable. Resolve the known Web Department test-collection failures and review the existing open payment-state PR before creating duplicate payment logic.
+
+### Phase 3 — Commercial readiness
+
+- Prove the full server-authoritative order and payment lifecycle, including amount/currency/merchant identity checks, signed webhook verification, idempotency, retries, reconciliation, refunds, disputes and audit evidence.
+- Build the real voucher lifecycle: publish, eligibility, claim/reserve, merchant validation, redeem, expire, reverse/refund and settlement. A claim is not a redemption or a paid transaction.
+- Prove booking, availability, fulfilment, merchant reporting, customer support and financial reconciliation for each experience that offers them.
+- Keep unconfigured, simulated or unverified provider integrations visibly non-live.
+
+### Phase 4 — Growth and expansion
+
+- Once core journeys are proven, activate measurable merchant/customer acquisition, mall partnerships, category expansion, regional rollout and retention.
+- Use verified conversion, transaction, fulfilment, repeat-use and unit-economics data; do not market forecasts or waiting-list counts as realised demand.
+
+### Phase 5 — EVs and owner-driver delivery (later phase)
+
+This is a destination, not the initial build priority. Earlier phases should preserve the data and extension points needed for it, but must not activate a delivery network prematurely.
+
+- Prepare opt-in driver and store interest capture, KYC/consent states, merchant locations, delivery zones, demand measurement and auditable transaction events.
+- Later prove EV ownership/funding arrangements, vehicle specifications with manufacturers, insurance, maintenance, charging, safety, driver protections, dispatch, proof of delivery, payouts and support.
+- Official Ubernie delivery vehicles require approved green/black/white Ubernie branding and a documented operating standard.
+- Funding and per-drop repayment proposals require affordability, transparent deductions, asset ownership, default and consumer/driver-protection review. Never promise earnings or repayment capacity without measured evidence.
+- Mall Run remains a RemoteMall fulfilment layer. Mall management/hub permissions are separate from each tenant's opt-in.
+- DrinkingWell alcohol delivery requires a separately reviewed legal/compliance operating model, licensed merchant eligibility, age verification and safe handover controls. Do not enable it from a generic liquor-category listing.
+
+### Release gate for every phase
+
+No phase is complete because its page or code exists. Require focused tests, full relevant CI, security review, real-environment verification, monitoring, backup/restore and rollback evidence. Report BUILT / PROVEN / MISSING / OVERLOOKED / BLOCKED / NEXT WIN, and label each capability EXISTS / WORKS / VERIFIED / LIVE accurately.
+
+The detailed work register and dependency map live in docs/UBERNIE_MASTER_BUILD_ROADMAP.md.
