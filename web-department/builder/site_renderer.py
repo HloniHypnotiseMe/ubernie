@@ -150,13 +150,15 @@ class SiteRenderer:
         """Escape an untrusted value for an HTML text or quoted-attribute context."""
         return html_lib.escape(str(value if value is not None else ""), quote=True)
 
+    def _primary_color(self) -> str:
+        value = str(self.site.get("config", {}).get("primary_color", "#2A9D8F"))
+        return value if re.fullmatch(r"#[0-9A-Fa-f]{6}", value) else "#2A9D8F"
+
     def _head(self, title: str) -> str:
         config = self.site["config"]
         site_name = self._escape(config.get("site_name", "Shop"))
         safe_title = self._escape(title)
-        primary_color = str(config.get("primary_color", "#2A9D8F"))
-        if not re.fullmatch(r"#[0-9A-Fa-f]{6}", primary_color):
-            primary_color = "#2A9D8F"
+        primary_color = self._primary_color()
         return f"""<head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -208,7 +210,7 @@ class SiteRenderer:
 <body class="bg-gray-50 min-h-screen flex flex-col">
 {self._nav()}
 
-<section class="py-20 px-4" style="background: linear-gradient(135deg, {config['primary_color']}22, transparent);">
+<section class="py-20 px-4" style="background: linear-gradient(135deg, {self._primary_color()}22, transparent);">
     <div class="max-w-4xl mx-auto text-center">
         <h2 class="text-5xl font-bold mb-4">{self._escape(hero.get('headline', config['site_name']))}</h2>
         <p class="text-xl text-gray-600 mb-8">{self._escape(hero.get('subheadline', ''))}</p>
