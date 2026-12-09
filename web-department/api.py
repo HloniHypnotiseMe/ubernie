@@ -213,7 +213,7 @@ class GenerateSiteRequest(BaseModel):
     @classmethod
     def validate_email(cls, value: str) -> str:
         value = value.strip()
-        if value and not re.fullmatch(r"[^\\s@]+@[^\\s@]+\\.[^\\s@]+", value):
+        if value and not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", value):
             raise ValueError("Invalid email address")
         return value
 
