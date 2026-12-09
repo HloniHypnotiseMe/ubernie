@@ -14,15 +14,13 @@ Deliver an independently owned and operable South African discovery, directory a
 
 Nine top-level branded experiences:
 
-1. Black Business Locator
-2. DrinkingWell
-3. Idla Nathi
-4. Medical Pages
-5. Hlabi Properties
-6. Car-la-Hurry
-7. Grave Locator
-8. Associations Directories
-9. Them'all — RemoteMall
+1. **Ubernie Idla Nathi** — food, restaurants, takeaways and dining.
+2. **Sgidla Va** — accommodation, hotels, lodges, guesthouses and stays.
+3. **Sgela** — education, schools, colleges, training and learning.
+4. **Car-La-Hurry** — automotive, dealerships, mechanics, parts and services.
+5. **Sdwadlo** — fashion, clothing, boutiques and designers.
+6. **Ubuhle** — beauty, salons, spas, cosmetics and beauty services.
+7. **DrinkingWell** — a separate branded destination for drinking places and its own lawful venue services.
 
 The existing detailed category taxonomy remains intact underneath those experiences. Them'all and RemoteMall are the same experience. Mall Run is a later fulfilment layer within it. SmartDrinker remains separate from DrinkingWell: SmartDrinker is a chauffeur/take-me-home service using the customer's own vehicle.
 
@@ -113,3 +111,81 @@ The existing detailed category taxonomy remains intact underneath those experien
 3. Complete the customer-facing route and journey inventory.
 4. Resolve canonical waitlist/zone, dispatch eligibility and payment state contracts.
 5. Implement and verify the highest-risk website journey gaps in focused slices.
+
+
+## PremiumPress-style multi-directory and advertising business model
+
+This is a distinct, agreed product architecture; it is **not implemented merely because the current code contains category pages or a banner prototype**.
+
+### Standalone branded directories
+
+The initial named portfolio is:
+
+1. **Ubernie Idla Nathi** — food, restaurants, takeaways and dining.
+2. **Sgidla Va** — accommodation, hotels, lodges, guesthouses and stays.
+3. **Sgela** — education, schools, colleges, training and learning.
+4. **Car-La-Hurry** — automotive, dealerships, mechanics, parts and services.
+5. **Sdwadlo** — fashion, clothing, boutiques and designers.
+6. **Ubuhle** — beauty, salons, spas, cosmetics and beauty services.
+7. **DrinkingWell** — a separate branded destination for drinking places and its own lawful venue services.
+
+Reconcile legacy destinations such as property, health, grave/funeral, associations and Them'all/RemoteMall against the owner's final brand register before adding or removing brands. Them'all is RemoteMall. SmartDrinker remains separate.
+
+Each directory requires independent brand configuration, public landing/homepage, taxonomy/navigation, listings, search experience, SEO metadata, sitemap/canonical URL policy, editorial content, design system and analytics. It must be a genuine standalone destination powered by shared services, not merely a heading swap on category.html.
+
+### Advertising products and inventory
+
+Each brand has separately owned inventory and its own availability, rate card, campaign reporting and revenue attribution. Shared slot definitions may be reused, but inventory must be scoped by brand + page/context + placement + format + device + date window + capacity. Initial products to validate: homepage hero/leaderboard, category banner, search-result sponsored placement, featured business/native card, sidebar/display and newsletter sponsorship. A network-wide campaign is a parent booking with explicit child allocations across brands; no cross-brand inventory leakage.
+
+### Advertiser portal and lifecycle
+
+Advertiser identity/business verification → choose brand(s) → choose package and placements → check availability and price → reserve with expiry → submit creative and destination → moderation/approval → RemotePay checkout → provider-confirmed payment → campaign scheduling/delivery → reporting → renewal/closeout. Advertisers see only their own data. Staff approval and overrides are role-scoped and audited.
+
+### Campaign delivery and reporting
+
+Implement secure creative storage/validation, link safety, clear sponsored labels, server-side targeting/scheduling, campaign pacing, delivery state, event collection, bot filtering, deduplication, privacy/consent controls and reporting. Separate raw events, deduplicated analytics and billable metrics. Report delivery by brand, placement, campaign and advertiser. Do not sell guaranteed reach or billable CPM/CPC until measurement is proven.
+
+### Revenue command centre
+
+Report booked, paid, delivered, remaining, refunded and recognised amounts separately. Include brand/placement/advertiser/campaign revenue, occupancy/fill rate, pacing, impressions, clicks, CTR, valid conversions where measurable, receivables, refunds and attribution. Payment received is not automatically recognised revenue or a payout.
+
+### Shared platform architecture
+
+Share merchant identity, directory assignments, listing records, taxonomy, search, advertiser identity, ad inventory, campaign/order records, RemotePay payment boundary, subscriptions where relevant, analytics, moderation, notifications and audit. Keep brand identity, content, inventory, rate cards, permissions and revenue reporting partitioned. One shared engine, not six separate applications and not six payment systems.
+
+### What currently exists (source inspection of main)
+
+| Component | Evidence | Actual status |
+|---|---|---|
+| Directory branding | category.html has a category-to-brand heading map | Category theming only; standalone directory system not verified |
+| Advertising rate card | advertise.html has static placement names/prices | Static sales page; not dynamic inventory or booking |
+| Ad serving | backend/ads.js reads SQLite banners by placement/category/mall | Basic banner-serving prototype; no brand-aware campaigns |
+| Banner data | backend/server.js creates banners at startup | Basic table only; no campaign, advertiser ownership, inventory reservation, invoice or payment lifecycle |
+| Tracking | banner.js increments impressions/clicks | Raw counters only; no deduplication, bot controls or billable measurement |
+| Advertiser onboarding | Rate-card link goes to claim.html?source=advertise | No dedicated advertiser portal or booking workflow found |
+| Revenue reporting | No brand/campaign reporting model found in inspected tree | Missing / not verified |
+
+Specific hardening findings: the fallback house ad uses ID 0, so counter updates do not represent a real campaign; the ad response is interpolated into innerHTML; admin endpoints rely on a shared ADMIN_KEY; and click/impression endpoints accept repeated calls without deduplication or fraud controls.
+
+### Dependencies and decisions
+
+1. Confirm domain strategy for standalone directories (separate domains, subdomains or paths) and SEO canonical policy.
+2. Confirm the authoritative brand registry, including legacy destinations.
+3. Lock initial placements and pricing models. Flat duration/sponsorship is a safer first paid model; CPM/CPC depends on validated measurement and fraud controls.
+4. Define advertiser verification, creative rules, moderation SLA, booking expiry, cancellations, refunds and campaign guarantees.
+5. Define brand-level revenue ownership, cross-network allocation, commissions, VAT/invoicing and accounting treatment.
+6. Define privacy/consent, event retention, bot filtering, unique reach methodology and analytics access.
+
+### Implementation order
+
+1. Brand registry + domain/route resolution + independent directory configuration.
+2. Shared merchant/listing identity and brand-category assignments.
+3. Brand-specific public directory templates, SEO and route tests.
+4. Ad inventory and placement catalogue with capacity and rate cards.
+5. Advertiser accounts, campaign builder, booking/reservation and moderation.
+6. RemotePay payment confirmation and refund lifecycle for ad bookings.
+7. Secure ad delivery, scheduling, pacing and measurement.
+8. Brand and network revenue command centre.
+9. End-to-end tests, security review, mobile/SEO QA and verified launch.
+
+No application-code implementation of this PremiumPress-style model has been started in this documentation PR.
