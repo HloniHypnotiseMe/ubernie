@@ -19,7 +19,8 @@ def test_production_contract_disables_mock_fallback():
     assert "REMOTEPAY_MODE" in api
     assert "REMOTEPAY_WEBHOOK_SECRET" in api
     assert "REMOTEPAY_MODE: live" in (ROOT / "docker-compose.production.yml").read_text(encoding="utf-8")
-    assert "Payment is not verified as paid" in api
+    repositories = (ROOT / "db" / "repositories.py").read_text(encoding="utf-8")
+    assert "Payment is not verified as paid" in repositories
 
 
 def test_internal_apps_do_not_hardcode_localhost_api():
@@ -129,7 +130,8 @@ def test_checkout_endpoint_uses_server_catalogue_and_server_merchant_identity():
     assert "canonicalize_cart(" in handler
     assert "merchant_id = f\"merchant_{req.shop_id}\"" in handler
     assert "sum(i.price * i.qty for i in req.items)" not in handler
-    assert "items=canonical_items" in handler
+    assert '"items": canonical_items' in handler
+    assert "create_order_and_payment(" in handler
 
 
 def test_daycare_template_exists_in_site_generator():
