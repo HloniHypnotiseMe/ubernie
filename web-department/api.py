@@ -146,11 +146,19 @@ class ConfirmOrderRequest(BaseModel):
 
 
 class RemotePayWebhookRequest(BaseModel):
+    event_id: str | None = None
+    event_type: str | None = None
     payment_id: str
+    transaction_id: str | None = None
+    merchant_id: str | None = None
+    brand_id: str | None = None
+    source_system: str | None = None
     order_id: str | None = None
     status: str
     amount_minor: int = Field(ge=0)
     currency: str = Field(default="ZAR", min_length=3, max_length=3)
+    occurred_at: str | None = None
+    provider_reference: str | None = None
 
 
 # ---------------------------------------------------------------------------
@@ -781,9 +789,13 @@ async def remotepay_webhook(req: RemotePayWebhookRequest, request: Request):
     raw = await request.body()
     secret = os.getenv("REMOTEPAY_WEBHOOK_SECRET", "")
     supplied = request.headers.get("X-RemotePay-Signature", "")
-    if ENVIRONMENT == "production":
+    event_id_header = request.headers.get("X-RemotePay-Event-Id", "").strip()
+
+    if ENVIRONMENT == "production" or secret:
         if not secret:
             raise HTTPException(status_code=503, detail="RemotePay webhook secret is not configured")
+        if not event_id_header or not req.event_id or not hmac.compare_digest(event_id_header, req.event_id):
+            raise HTTPException(status_code=400, detail="RemotePay event ID header does not match the signed payload")
         expected = hmac.new(secret.encode(), raw, hashlib.sha256).hexdigest()
         if not hmac.compare_digest(expected, supplied):
             raise HTTPException(status_code=401, detail="Invalid webhook signature")
