@@ -314,3 +314,28 @@ Do not treat a README, skill name, template declaration or UI preview as proof o
 **Meaning of GO:** work is authorised to start. GO is not a completion claim. A step becomes VERIFIED only after its stated evidence is captured. Do not mark a capability integrated, live or production-ready merely because its repository has been found or cloned.
 
 **Execution guardrails:** preserve dirty/untracked files; inspect before copying; pin source versions; respect licences; keep Ubernie independently operable; keep payment truth server/provider authoritative; never expose secrets or customer data in audit output.
+
+
+## 13. RemotePay and commerce payment rules — mandatory
+
+Ubernie owns merchant identity, catalogue, orders, customer data, inventory/capacity and fulfilment. RemotePay may provide the payment boundary through a documented, replaceable integration. Ubernie remains independently operable and must not depend on C6 SaaS Core or C6 Group being online unless an explicit product decision approves that dependency.
+
+### Transaction invariants
+
+1. Calculate product price, discounts, delivery charges, tax treatment and currency server-side from the approved merchant catalogue and order. Never trust browser-supplied totals, merchant/brand IDs or payment status.
+2. Create one stable order/payment identity and idempotency key for each checkout attempt. Retries after timeouts or uncertain provider outcomes must reuse the same identity and immutable request data.
+3. Keep the order/payment pending until RemotePay's authoritative ledger confirms PAID through an authenticated server-to-server status or provider event. A redirect, screenshot, customer message or front-end callback is never proof.
+4. Match provider payment ID, transaction/reference, merchant, brand, order, amount and currency before applying PAID. Reject unknown or mismatched transactions; route them to reconciliation.
+5. Keep provider credentials server-side. Do not put RemotePay secrets or privileged payment operations in browser code.
+6. Payment state is not fulfilment state. Only after verified payment may Ubernie atomically/idempotently reserve or consume the appropriate capacity and begin the authorised fulfilment workflow. Record fulfilment evidence separately.
+7. Never allow stale or out-of-order events to downgrade verified PAID to pending/failed/cancelled/expired. Refunds and reversals require explicit evidence and corresponding order/fulfilment handling.
+8. Provider callbacks must be authenticated using the exact documented merchant/provider contract. Event IDs prevent duplicate processing but are not authentication. Keep callback processing idempotent and audit unmatched events.
+9. If a provider response is uncertain, preserve the pending intent and reconcile by the original idempotency key/provider references. Do not create a second checkout under a new key.
+10. If manual EFT is introduced, issue a unique reference and require an authorised operator to verify the actual bank receipt/statement before marking paid or fulfilling. A proof-of-payment screenshot is not sufficient.
+
+### Release proof
+
+Test duplicate checkout, concurrent requests, changed-payload idempotency conflicts, provider timeout after link creation, missing local provider IDs, duplicate/out-of-order callbacks, amount/currency/merchant/brand/order mismatches, paid-state regression, refund/reversal and fulfilment replay. Record RemotePay ledger evidence and Ubernie order/fulfilment evidence separately.
+
+A payment link, source-code integration, local mock or successful redirect does not prove a live merchant payment. Keep the external RemotePay/SimplyBlu account verification gate explicit.
+
