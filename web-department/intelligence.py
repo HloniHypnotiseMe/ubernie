@@ -14,7 +14,7 @@ from typing import Literal
 from urllib.parse import urlparse
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field, HttpUrl
+from pydantic import BaseModel, Field, HttpUrl, field_validator
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -39,6 +39,16 @@ class SourceRequest(BaseModel):
     robots_reviewed: bool = False
     enabled: bool = False
     requests_per_minute: int = Field(default=6, ge=1, le=30)
+
+    @field_validator("name", "purpose", mode="before")
+    @classmethod
+    def strip_required_text(cls, value: object) -> str:
+        if not isinstance(value, str):
+            raise ValueError("must be a string")
+        value = value.strip()
+        if not value:
+            raise ValueError("must not be blank")
+        return value
 
 
 class JobRequest(BaseModel):
