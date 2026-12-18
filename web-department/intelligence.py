@@ -10,10 +10,11 @@ import ipaddress
 import re
 import uuid
 from datetime import datetime, timezone
+from typing import Literal
 from urllib.parse import urlparse
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field, HttpUrl
+from pydantic import BaseModel, Field, HttpUrl, field_validator
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -26,6 +27,51 @@ from db.models import (
     IntelligenceJob,
     IntelligenceSource,
 )
+
+
+
+class SourceRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=180)
+    base_url: HttpUrl
+    purpose: str = Field(min_length=1, max_length=500)
+    terms_reviewed: bool = False
+    collection_permitted: bool = False
+    robots_reviewed: bool = False
+    enabled: bool = False
+    requests_per_minute: int = Field(default=6, ge=1, le=30)
+
+    @field_validator("name", "purpose", mode="before")
+    @classmethod
+    def strip_required_text(cls, value: object) -> str:
+        if not isinstance(value, str):
+            raise ValueError("must be a string")
+        value = value.strip()
+        if not value:
+            raise ValueError("must not be blank")
+        return value
+
+
+class JobRequest(BaseModel):
+    source_id: str = Field(min_length=1, max_length=36)
+    requested_url: HttpUrl
+
+
+class CandidateRequest(BaseModel):
+    source_id: str = Field(min_length=1, max_length=36)
+    source_url: HttpUrl
+    business_name: str = Field(min_length=1, max_length=255)
+    category: str | None = Field(default=None, max_length=120)
+    city: str | None = Field(default=None, max_length=120)
+    province: str | None = Field(default=None, max_length=120)
+    address: str | None = Field(default=None, max_length=500)
+    phone: str | None = Field(default=None, max_length=40)
+    email: str | None = Field(default=None, max_length=255)
+    website: HttpUrl | None = None
+
+
+class ReviewRequest(BaseModel):
+    decision: Literal["approved", "rejected"]
+
 
 router = APIRouter(prefix="/api/intelligence", tags=["business-intelligence"])
 admin_user = require_role("admin", "superadmin")

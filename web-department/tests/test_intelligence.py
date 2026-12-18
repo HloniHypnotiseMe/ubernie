@@ -185,3 +185,32 @@ def test_source_rejects_nonstandard_https_ports(db):
             requests_per_minute=1,
             created_by="admin-1",
         )
+
+
+
+@pytest.mark.parametrize("field", ["name", "purpose"])
+@pytest.mark.parametrize("value", ["", "   ", "\t\n"])
+def test_source_request_rejects_blank_required_metadata(field, value):
+    from pydantic import ValidationError
+    from intelligence import SourceRequest
+
+    payload = {
+        "name": "Example registry",
+        "base_url": "https://directory.example.za",
+        "purpose": "Approved public business discovery",
+    }
+    payload[field] = value
+    with pytest.raises(ValidationError, match="must not be blank"):
+        SourceRequest(**payload)
+
+
+def test_source_request_trims_required_metadata():
+    from intelligence import SourceRequest
+
+    item = SourceRequest(
+        name="  Example registry  ",
+        base_url="https://directory.example.za",
+        purpose="  Approved public business discovery  ",
+    )
+    assert item.name == "Example registry"
+    assert item.purpose == "Approved public business discovery"
