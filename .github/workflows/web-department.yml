@@ -8,6 +8,9 @@ on:
       - "web-department/**"
       - ".github/workflows/web-department.yml"
 
+permissions:
+  contents: read
+
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -15,8 +18,8 @@ jobs:
       run:
         working-directory: web-department
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - name: Install dependencies
